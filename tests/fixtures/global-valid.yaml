@@ -1,0 +1,12 @@
+version: 1
+output_language: en              # language of task titles/descriptions
+default_detail_level: balanced   # minimal | balanced | all
+semesters:
+  - id: s1_w2026
+    folder: s1_w2026
+    start: 2026-10-19
+    end: 2027-02-13
+  - id: s2_s2027
+    folder: s2_s2027
+    start: 2027-04-12
+    end: 2027-07-31

@@ -1,0 +1,135 @@
+{
+  "schema_version": "1.0",
+  "description": "Synthetic schedule for the test suite. Not real course data.",
+  "sources": [
+    "synthetic test fixture"
+  ],
+  "student_filter": {
+    "semester": 1,
+    "excluded": []
+  },
+  "time_slots_EF": [
+    {
+      "hour": 1,
+      "start": "08:30",
+      "end": "09:15"
+    },
+    {
+      "hour": 2,
+      "start": "09:20",
+      "end": "10:05"
+    }
+  ],
+  "courses": [
+    {
+      "id": "ALPHA",
+      "code": "MOD9-01",
+      "name": "Synthetic Course Alpha",
+      "lecturer": "Example Lecturer"
+    },
+    {
+      "id": "BETA",
+      "code": "MOD9-02",
+      "name": "Synthetic Course Beta",
+      "notes": "Exercise groups A and B."
+    }
+  ],
+  "weekly_template": {
+    "note": "Synthetic typical week.",
+    "Mon": [
+      {
+        "course_id": "ALPHA",
+        "start": "08:30",
+        "end": "09:15",
+        "room": "R-1"
+      }
+    ],
+    "Tue": [
+      {
+        "course_id": "BETA",
+        "start": "varies (17:00-19:00)",
+        "mode": "online",
+        "note": "Free text times are allowed here"
+      }
+    ]
+  },
+  "periods": [
+    {
+      "id": "P01",
+      "kind": "introduction",
+      "name": "Synthetic introduction days",
+      "start": "2026-10-01",
+      "end": "2026-10-02",
+      "lectures": false
+    }
+  ],
+  "events": [
+    {
+      "id": "E001",
+      "date": "2026-10-19",
+      "weekday": "Mon",
+      "start": "08:30",
+      "end": "09:15",
+      "course_id": "GAMMA",
+      "course_code": "MOD9-01",
+      "component": "lecture",
+      "type": "SV",
+      "room": "R-1",
+      "lecturer": "Example Lecturer",
+      "session_no": 6,
+      "mode": "in_person",
+      "time_basis": "weekly_grid_slots",
+      "confidence": "high",
+      "context": "regular_week"
+    },
+    {
+      "id": "E002",
+      "date": "2026-10-20",
+      "weekday": "Tue",
+      "start": "10:15",
+      "end": "11:50",
+      "course_id": "BETA",
+      "course_code": "MOD9-02",
+      "component": "exercise",
+      "type": "Ü",
+      "room": "R-2",
+      "layout": "phase_2",
+      "optional": true,
+      "group_options": [
+        {
+          "group": "A",
+          "start": "10:15",
+          "end": "11:00",
+          "room": "R-2"
+        },
+        {
+          "group": "B",
+          "start": "11:05",
+          "end": "11:50",
+          "room": "R-3"
+        }
+      ],
+      "mode": "in_person",
+      "time_basis": "weekly_grid_slots",
+      "confidence": "high",
+      "context": "regular_week"
+    },
+    {
+      "id": "E003",
+      "date": "2026-10-21",
+      "weekday": "Wed",
+      "start": "09:00",
+      "end": null,
+      "course_id": "ALPHA",
+      "course_code": "MOD9-01",
+      "component": "session",
+      "lecturer": "Example Lecturer",
+      "notes": "Synthetic start-only event.",
+      "mode": "online",
+      "time_basis": "start_only",
+      "confidence": "high",
+      "context": "regular_week"
+    }
+  ],
+  "open_questions": []
+}

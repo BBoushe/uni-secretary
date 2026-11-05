@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "description": "Trigger phrases for scripts/scan.py. Each group is a list of Python regular expressions, matched case-insensitively against each line of a page. A match makes the line a hit with that group. Add phrases here; do not add them to scan.py.",
+  "groups": {
+    "prep": [
+      "make sure you have installed",
+      "\\binstall(?:ed|ing)?\\b",
+      "before working on the tasks",
+      "\\bread\\b.{0,40}\\bbefore\\b",
+      "\\bbring\\b",
+      "\\bprepare\\b",
+      "\\bset ?up\\b",
+      "\\binstallier(?:en|t)\\b",
+      "\\bmitbringen\\b",
+      "\\bvorbereiten\\b",
+      "\\bvor dem praktikum\\b",
+      "\\bvor der vorlesung\\b"
+    ],
+    "deliverable": [
+      "\\bdue\\b(?!\\s+to\\b)",
+      "\\bdeadline\\b",
+      "\\bhand[- ]?in\\b",
+      "\\bsubmi(?:t|ssion)\\w*",
+      "\\bupload\\b",
+      "\\babgabe\\w*",
+      "\\babgeben\\b",
+      "\\beinreich\\w*",
+      "\\bfrist\\b"
+    ],
+    "acceptance": [
+      "\\bacceptance\\b",
+      "\\boral check\\b",
+      "\\babnahme\\w*",
+      "\\btestat\\b",
+      "\\btestiert\\b",
+      "\\babgenommen\\b"
+    ],
+    "exam": [
+      "\\bexams?\\b",
+      "\\bmidterm\\b",
+      "\\bquiz\\b",
+      "\\bklausur\\w*",
+      "\\bprüfung\\w*",
+      "\\bpruefung\\w*",
+      "\\bresit\\b"
+    ],
+    "admin": [
+      "\\bregist(?:er|ration)\\b",
+      "\\bsign[- ]?up\\b",
+      "\\banmeld\\w*",
+      "\\battendance\\b",
+      "\\banwesenheit\\w*",
+      "\\bmandatory\\b",
+      "\\bpflicht\\w*",
+      "\\benrol(?:l|ment)?\\b"
+    ]
+  }
+}

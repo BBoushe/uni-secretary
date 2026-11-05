@@ -1,0 +1,288 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Secretary configuration",
+  "description": "Two configuration levels, both YAML. 'global' describes Courses/secretary.yaml; 'semester' describes Courses/<semester>/secretary.yaml. Validate with scripts/validate_config.py --kind global|semester.",
+  "$defs": {
+    "date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "not": {
+        "pattern": "\\n"
+      }
+    },
+    "semesterId": {
+      "type": "string",
+      "pattern": "^s[1-4]_[ws]\\d{4}$",
+      "not": {
+        "pattern": "\\n"
+      }
+    },
+    "courseFolder": {
+      "type": "string",
+      "pattern": "^MOD\\d+-\\d{2}_[A-Za-z0-9]+$",
+      "not": {
+        "pattern": "\\n"
+      }
+    },
+    "courseCode": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9]+$",
+      "not": {
+        "pattern": "\\n"
+      },
+      "description": "Alphanumeric unit code. Unique across the semester, containers and modules included."
+    },
+    "globalDetailLevel": {
+      "enum": [
+        "minimal",
+        "balanced",
+        "all"
+      ]
+    },
+    "courseDetailLevel": {
+      "enum": [
+        "inherit",
+        "minimal",
+        "balanced",
+        "all"
+      ]
+    },
+    "global": {
+      "type": "object",
+      "required": [
+        "version",
+        "output_language",
+        "default_detail_level",
+        "semesters"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "output_language": {
+          "type": "string",
+          "minLength": 1
+        },
+        "default_detail_level": {
+          "$ref": "#/$defs/globalDetailLevel"
+        },
+        "semesters": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/globalSemester"
+          }
+        }
+      }
+    },
+    "globalSemester": {
+      "type": "object",
+      "required": [
+        "id",
+        "folder",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/semesterId"
+        },
+        "folder": {
+          "$ref": "#/$defs/semesterId"
+        },
+        "start": {
+          "$ref": "#/$defs/date"
+        },
+        "end": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "semester": {
+      "type": "object",
+      "required": [
+        "version",
+        "semester",
+        "todoist",
+        "filing",
+        "courses"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "semester": {
+          "$ref": "#/$defs/semesterId"
+        },
+        "schedule": {
+          "type": "string",
+          "description": "Path of the session schedule, relative to the semester folder.",
+          "pattern": "^misc/schedule/[^/]+\\.json$",
+          "not": {
+            "pattern": "\\n"
+          }
+        },
+        "todoist": {
+          "type": "object",
+          "required": [
+            "project"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "project": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "filing": {
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "enum": [
+                "auto",
+                "confirm",
+                "off"
+              ]
+            }
+          }
+        },
+        "courses": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/course"
+          }
+        },
+        "routing_overrides": {
+          "type": "object"
+        }
+      }
+    },
+    "course": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/leafCourse"
+        },
+        {
+          "$ref": "#/$defs/containerCourse"
+        }
+      ]
+    },
+    "moduleFolder": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Folder under the course folder. May contain '&' (for example E&P). No leading dot, no slash or backslash, no newline, not a reserved layout name.",
+      "pattern": "^(?!\\.)[^/\\\\]+$",
+      "not": {
+        "anyOf": [
+          {
+            "pattern": "^(?:[Ff][Ii][Nn][Ii][Ss][Hh][Ee][Dd]|[Hh][Oo][Mm][Ee][Ww][Oo][Rr][Kk]|[Ll][Aa][Bb][Ss]|[Ll][Ee][Cc][Tt][Uu][Rr][Ee][Ss]|[Bb][Oo][Oo][Kk][Ss]|[Mm][Ii][Ss][Cc]|[Ii][Nn]|[Oo][Uu][Tt])$"
+          },
+          {
+            "pattern": "[\\x00-\\x1f]"
+          }
+        ]
+      }
+    },
+    "module": {
+      "type": "object",
+      "required": [
+        "folder",
+        "code",
+        "todoist_section"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "folder": {
+          "$ref": "#/$defs/moduleFolder"
+        },
+        "code": {
+          "$ref": "#/$defs/courseCode"
+        },
+        "todoist_section": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detail_level": {
+          "$ref": "#/$defs/courseDetailLevel",
+          "default": "inherit"
+        },
+        "schedule_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_]+$"
+          }
+        }
+      }
+    },
+    "leafCourse": {
+      "type": "object",
+      "description": "A course that is one unit: its own folder layout, section and detail level.",
+      "required": [
+        "folder",
+        "code",
+        "todoist_section",
+        "detail_level"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "folder": {
+          "$ref": "#/$defs/courseFolder"
+        },
+        "code": {
+          "$ref": "#/$defs/courseCode"
+        },
+        "todoist_section": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detail_level": {
+          "$ref": "#/$defs/courseDetailLevel"
+        }
+      }
+    },
+    "containerCourse": {
+      "type": "object",
+      "description": "A course split into modules. Each module is a unit. The course's own section and detail level are optional and cover course-wide tasks only.",
+      "required": [
+        "folder",
+        "code",
+        "modules"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "folder": {
+          "$ref": "#/$defs/courseFolder"
+        },
+        "code": {
+          "$ref": "#/$defs/courseCode"
+        },
+        "todoist_section": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detail_level": {
+          "$ref": "#/$defs/courseDetailLevel"
+        },
+        "modules": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/module"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+version: 1
+semester: s2_s2027
+todoist:
+  project: "Masters S2 S2027"
+filing:
+  mode: confirm
+courses:
+  - folder: MOD1-01_IDSE
+    code: IDSE
+    todoist_section: IDSE
+    detail_level: inherit

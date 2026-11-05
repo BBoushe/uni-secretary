@@ -1,0 +1,190 @@
+{
+  "run_id": "2026-11-02T1430_s1_IDSE",
+  "mode": "process",
+  "scope": "Courses/s1_w2026/in",
+  "semesters": [
+    "s1_w2026"
+  ],
+  "projects": {
+    "s1_w2026": "Masters S1 W2026"
+  },
+  "lookup_since": "2026-10-19",
+  "phase": "awaiting_confirmation",
+  "awaiting_filing": [
+    {
+      "file": "EP_L01.pdf",
+      "size_bytes": 88211,
+      "reason": "closed run, filing mode off"
+    },
+    {
+      "file": "IDSE_L04.pdf",
+      "size_bytes": 301982
+    }
+  ],
+  "inputs": [
+    {
+      "file": "IDSE_L05.pdf",
+      "kind": "document",
+      "source_date": "2026-10-28",
+      "size_bytes": 482211,
+      "pages_total": 12,
+      "pages_read": 12
+    },
+    {
+      "file": "IDSE_HW03.pdf",
+      "kind": "document",
+      "source_date": "2026-11-02",
+      "size_bytes": 90412,
+      "pages_total": 6,
+      "pages_read": 4,
+      "pages_skipped": 2,
+      "skipped_reason": "pages 5-6 are a photo of a sample solution, no tasks"
+    },
+    {
+      "file": "2026-11-02_ilias_awe.md",
+      "kind": "message",
+      "source_date": "2026-11-02",
+      "size_bytes": 1310,
+      "pages_total": 1,
+      "pages_read": 1
+    },
+    {
+      "file": "EP_L02.pdf",
+      "kind": "document",
+      "source_date": "2026-10-30",
+      "size_bytes": 220004,
+      "pages_total": 4,
+      "pages_read": 4
+    }
+  ],
+  "todoist_ops": [
+    {
+      "op": "create",
+      "key": "IDSE-LAB-04",
+      "uuid": "9c1e-0101",
+      "content": "Lab 4: ER modelling",
+      "due": "2026-11-09T23:59",
+      "section": "MOD1-01_IDSE",
+      "semester": "s1_w2026",
+      "labels": [
+        "deliverable"
+      ],
+      "description": "Solve the ER modelling tasks and hand in via ILIAS.\n📄 IDSE_L05.pdf p.31 · 🕐 2026-11-09 23:59\n\nkey: IDSE-LAB-04\nsource: IDSE_L05.pdf p.31\n---\n2026-10-28: created (source: IDSE_L05.pdf p.31)",
+      "source": "IDSE_L05.pdf p.31",
+      "priority": "p1",
+      "status": "pending",
+      "created_on": "2026-10-28",
+      "about": "Solve the ER modelling tasks and hand in via ILIAS."
+    },
+    {
+      "op": "create",
+      "key": "IDSE-ACC-00",
+      "uuid": "9c1e-0102",
+      "content": "Lab 4 acceptance session",
+      "due": "2026-11-30",
+      "section": "MOD1-01_IDSE",
+      "semester": "s1_w2026",
+      "labels": [
+        "deliverable"
+      ],
+      "source": "IDSE_HW03.pdf p.6",
+      "priority": "p3",
+      "status": "pending",
+      "created_on": "2026-11-02",
+      "description": "Be ready to present Lab 4 at the acceptance session.\n📄 IDSE_HW03.pdf p.6 · 🕐 2026-11-30\n\nkey: IDSE-ACC-00\nsource: IDSE_HW03.pdf p.6\n---\n2026-11-02: created (source: IDSE_HW03.pdf p.6)",
+      "about": "Be ready to present Lab 4 at the acceptance session."
+    },
+    {
+      "op": "update",
+      "key": "IDSE-HW-03",
+      "uuid": "9c1e-0103",
+      "semester": "s1_w2026",
+      "changes": {
+        "priority": [
+          "p2",
+          "p1"
+        ]
+      },
+      "priority": "p1",
+      "source": "reprioritize",
+      "status": "pending"
+    },
+    {
+      "op": "update",
+      "key": "AWE-HW-02",
+      "uuid": "9c1e-0104",
+      "semester": "s1_w2026",
+      "changes": {
+        "priority": [
+          "p3",
+          "p2"
+        ]
+      },
+      "priority": "p2",
+      "source": "reprioritize",
+      "status": "pending"
+    },
+    {
+      "op": "skip",
+      "key": "IDSE-HW-02",
+      "reason": "already up to date",
+      "source": "IDSE_L05.pdf p.3",
+      "status": "skipped"
+    }
+  ],
+  "file_ops": [
+    {
+      "file": "IDSE_L05.pdf",
+      "action": "move",
+      "dest": "s1_w2026/MOD1-01_IDSE/lectures/",
+      "reason": "slide header 'IDSE Lecture 5'",
+      "status": "pending"
+    },
+    {
+      "file": "EP_L02.pdf",
+      "action": "move",
+      "dest": "s1_w2026/MOD1-05_SaTS1/E&P/lectures/",
+      "reason": "slide header 'E&P Lecture 2'",
+      "status": "pending"
+    },
+    {
+      "file": "2026-11-02_ilias_awe.md",
+      "action": "move",
+      "status": "pending",
+      "dest": "s1_w2026/misc/random_notes/",
+      "reason": "message with no unit: filed to random notes"
+    },
+    {
+      "file": "IDSE_HW03.pdf",
+      "action": "leave",
+      "reason": "two homework sheets match, ask which course",
+      "status": "pending"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "text": "IDSE_HW03.pdf: is this the homework for IDSE or for AWE?",
+      "options": [
+        "IDSE",
+        "AWE",
+        "neither"
+      ],
+      "answer": null
+    }
+  ],
+  "filtered": [
+    {
+      "source": "IDSE_L05.pdf p.20",
+      "title": "Go over lecture 5",
+      "type": "lecture-review",
+      "reason": "not included at minimal detail level"
+    },
+    {
+      "source": "IDSE_HW03.pdf p.2",
+      "title": "Exam revision: chapters 3 to 5",
+      "type": "review",
+      "reason": "exam revision is only included at all detail level"
+    }
+  ]
+}

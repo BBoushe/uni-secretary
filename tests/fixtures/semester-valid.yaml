@@ -1,0 +1,29 @@
+version: 1
+semester: s1_w2026
+schedule: misc/schedule/synthetic-schedule.json
+todoist:
+  project: "Masters S1 W2026"
+filing:
+  mode: confirm
+courses:
+  - folder: MOD1-01_IDSE
+    code: IDSE
+    todoist_section: IDSE
+    detail_level: inherit
+  - folder: MOD1-02_AWE
+    code: AWE
+    todoist_section: AWE
+    detail_level: inherit
+  - folder: MOD1-03_DS1
+    code: DS1
+    todoist_section: DS1
+    detail_level: balanced
+  - folder: MOD1-04_RDPM
+    code: RDPM
+    todoist_section: RDPM
+    detail_level: inherit
+  - folder: MOD1-05_SaTS1
+    code: SaTS1
+    todoist_section: SaTS1
+    detail_level: inherit
+routing_overrides: {}

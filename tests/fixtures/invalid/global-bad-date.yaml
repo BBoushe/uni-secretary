@@ -1,0 +1,8 @@
+version: 1
+output_language: en
+default_detail_level: balanced
+semesters:
+  - id: s1_w2026
+    folder: s1_w2026
+    start: next monday
+    end: 2027-02-13

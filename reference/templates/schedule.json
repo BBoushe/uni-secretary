@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "description": "Schedule of one semester for one student, filled in from the course calendar. Dates are ISO 8601 (YYYY-MM-DD), local time. Times are 24h HH:MM, or null when the source gives no time. Fill courses[] with one entry per course (id, code = the MOD code of the course folder, name, lecturer, parent), periods[] with the teaching periods and breaks (kind, start, end, lectures, regular_weekly_lectures_suspended, exceptions), and events[] with one entry per session, exam or deadline. The secretary pipeline resolves relative dates such as 'before the next session' from this file.",
+  "time_slots_EF": [
+    {"hour": 1, "start": "08:30", "end": "09:15"},
+    {"hour": 2, "start": "09:20", "end": "10:05"},
+    {"hour": 3, "start": "10:15", "end": "11:00"},
+    {"hour": 4, "start": "11:05", "end": "11:50"},
+    {"hour": 5, "start": "12:00", "end": "12:45"},
+    {"hour": 6, "start": "12:50", "end": "13:35"},
+    {"hour": 7, "start": "14:15", "end": "15:00"},
+    {"hour": 8, "start": "15:05", "end": "15:50"},
+    {"hour": 9, "start": "16:00", "end": "16:45"},
+    {"hour": 10, "start": "16:50", "end": "17:35"},
+    {"hour": 11, "start": "17:45", "end": "18:30"},
+    {"hour": 12, "start": "18:35", "end": "19:20"},
+    {"hour": 13, "start": "19:25", "end": "20:05"},
+    {"hour": 14, "start": "20:15", "end": "21:00"}
+  ],
+  "courses": [],
+  "periods": [],
+  "events": []
+}

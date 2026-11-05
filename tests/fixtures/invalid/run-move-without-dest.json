@@ -1,0 +1,32 @@
+{
+  "run_id": "2026-11-02T1430_s1_IDSE",
+  "mode": "process",
+  "scope": "Courses/s1_w2026/in",
+  "semesters": [
+    "s1_w2026"
+  ],
+  "projects": {
+    "s1_w2026": "Masters S1 W2026"
+  },
+  "lookup_since": "2026-10-19",
+  "phase": "applying",
+  "inputs": [
+    {
+      "file": "IDSE_L05.pdf",
+      "kind": "document",
+      "source_date": "2026-10-28",
+      "pages_total": 12,
+      "pages_read": 12
+    }
+  ],
+  "todoist_ops": [],
+  "file_ops": [
+    {
+      "file": "IDSE_L05.pdf",
+      "action": "move",
+      "reason": "slide header 'IDSE Lecture 5'",
+      "status": "pending"
+    }
+  ],
+  "questions": []
+}

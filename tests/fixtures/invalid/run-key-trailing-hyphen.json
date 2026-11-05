@@ -1,0 +1,26 @@
+{
+  "run_id": "2026-11-02T1430_s1_IDSE",
+  "mode": "process",
+  "scope": "Courses/s1_w2026/in",
+  "semesters": [
+    "s1_w2026"
+  ],
+  "projects": {
+    "s1_w2026": "Masters S1 W2026"
+  },
+  "lookup_since": "2026-10-19",
+  "phase": "awaiting_confirmation",
+  "inputs": [],
+  "todoist_ops": [
+    {
+      "op": "create",
+      "key": "IDSE-HW-03-",
+      "uuid": "8f3a-0001",
+      "content": "Lab 4",
+      "source": "IDSE_L05.pdf p.31",
+      "status": "pending"
+    }
+  ],
+  "file_ops": [],
+  "questions": []
+}
