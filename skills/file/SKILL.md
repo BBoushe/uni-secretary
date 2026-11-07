@@ -2,7 +2,7 @@
 name: file
 description: Move the pending files of secretary runs into their course or module folders, send messages and screenshots to misc/random_notes, and ask where unfiled leftovers belong. Use after a run, when filing mode is off, or when the user asks to file or sort material that secretary left in in/.
 disable-model-invocation: true
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(mv *), Bash(python3 *scripts/move_files.py *), Bash(python3 *scripts/validate_config.py *)
+allowed-tools: Read, Edit, Glob, Grep, Bash(python3 *scripts/move_files.py *), Bash(python3 *scripts/validate_config.py *), Bash(python3 *scripts/run_status.py *)
 ---
 
 # secretary: file
@@ -47,7 +47,11 @@ Messages (`.md`, `.txt`, `.eml`) and screenshots always go to a `misc/random_not
 
 1. List every `file_ops` item with `status: failed` in the chosen run files: file, action, destination and `error`.
 2. Ask the user to confirm which ones to retry. Do not retry any other op.
-3. For the confirmed ops only, set `status` to `pending`. Do this atomically: Read the run file, write the whole updated JSON to `<run file>.tmp` in the same folder with `Write`, then `mv` the temp file over the run file.
+3. For the confirmed ops only, set `status` to `pending` with one call per run file:
+   ```
+   python3 ${CLAUDE_PLUGIN_ROOT}/scripts/run_status.py --run-file <path> --file <name> [--file <name> ...] --status pending
+   ```
+   The script clears each op's `error` and saves the file atomically. Exit code 2 means nothing changed; show its message.
 4. Validate the run file (command in Step 2). Then continue with Step 3 for that run.
 
 ## Step 3: Dry run, confirm, execute
