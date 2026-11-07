@@ -87,6 +87,27 @@ class BriefDataTests(unittest.TestCase):
         out = self.brief([("t", "Revise lecture 3", self.day(3) + "T09:00", "p2", "", "IDSE")])
         self.assertIn("- Revise lecture 3 · 07.11 09:00 · IDSE · p2", out)
 
+    def test_due_with_seconds_is_grouped_and_shows_time(self):
+        out = self.brief([("s", "Seconds form", "2026-11-14T23:59:00", "p1", "", "IDSE")], today="2026-11-07")
+        self.assertEqual(out, "## Next 7 days (1)\n- Seconds form · 14.11 23:59 · IDSE · p1\n")
+
+    def test_due_with_space_and_z_forms(self):
+        rows = [
+            ("s", "Space form", "2026-11-14 23:59", "p1", "", "IDSE"),
+            ("z", "Z form", "2026-11-14T23:59Z", "p1", "", "IDSE"),
+        ]
+        out = self.brief(rows, today="2026-11-07")
+        self.assertIn("- Space form · 14.11 23:59 · IDSE · p1\n", out)
+        self.assertIn("- Z form · 14.11 23:59 · IDSE · p1\n", out)
+
+    def test_bad_due_form_still_exits_2(self):
+        path = self.write_tsv([("a", "x", "14.11.2026", "p1", "", "IDSE")])
+        result = subprocess.run([sys.executable, SCRIPT, "--today", TODAY, "--file", path],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("line 2: due must be", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_missing_section_and_priority_are_left_out_of_the_line(self):
         out = self.brief([("t", "Bare task", self.day(1), "", "", "")])
         self.assertIn("- Bare task · 05.11\n", out)

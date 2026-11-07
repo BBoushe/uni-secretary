@@ -41,7 +41,7 @@ The brief costs seconds to read: one line per item. The scripts do the sorting, 
 
 ## Step 2: Write the sections
 
-1. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/brief_data.py --today <today> --file <temp TSV>`. It prints the task sections of the brief (today, this week, next 14 days, hygiene and stale priorities), each with its count, one line per item, with the effort label when there is one. Copy its output into the brief under the matching headings. Do not change the lines, the counts or the order.
+1. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/brief_data.py --today <today> --file <temp TSV>`. It prints the task sections `## Overdue (n)`, `## Today (n)`, `## Next 7 days (n)` and `## Next 14 days (n)`, each with its count and one line per item, then the `## Stale priorities (n)` line when there are stale tasks. Copy its output into the brief in that order, in place of those four headings, and put the stale line after Needs you. Do not change the lines, the counts or the order.
 2. **Changed since last brief** and **Needs you**: one line per item found in the logs and the run files (create, update and reopen operations since the last brief; unfiled files, pending file ops, an open run lock, open questions). Each line names the item and the next command, for example `/secretary:file` for 2 unfiled files. No counts in these two headings.
 3. **README nudge**: only when step 1, item 5 found unknown fields. One line per unit: the unit, the unknown fields, and `Run /secretary:intro <UNIT>.` Then write `nudged: <today>` as the last line of the brief. When no nudge is shown, copy the previous `nudged:` line instead.
 

@@ -1,35 +1,31 @@
 <!-- Daily brief template for /secretary:review. One line per item, nothing longer. Cap: 250 words in total.
-     The task sections (Today, This week, Next 14 days, Hygiene) are the output of brief_data.py, pasted as it is,
-     with its counts. The log sections (Changed, Needs you) are one line per item and carry no counts.
-     Remove every comment line from the output. Item line form:
-     - <title> · <KEY> · <due> [· <effort>] [· <source>]
+     The four day sections are the output of brief_data.py, pasted as it is in place of their headings: it prints
+     each group's own "## <group> (n)" heading, its count and its items, and leaves out empty groups ("none" when
+     nothing is left). Its "## Stale priorities (n): ..." line goes after Needs you. The log sections (Changed since
+     last brief, Needs you) are one line per item and carry no counts.
+     Remove every comment line from the output. Log item line form:
+     - <title> · <due> [· <source>]
      Write "none" under a heading with no items. Keep the headings and their order. -->
 
 # Brief: <Weekday DD.MM.YYYY>
 
+## Overdue (<n>)
+
 ## Today (<n>)
 
-<!-- brief_data.py output, pasted. -->
+## Next 7 days (<n>)
 
-## This week (<n>)
-
-<!-- brief_data.py output, pasted. -->
+## Next 14 days (<n>)
 
 ## Changed since last brief
 
-- <what changed> · <KEY>
+- <what changed> · <title>
 
 ## Needs you
 
 - <unfiled file, pending file op, open question, or open run, with the command to run>
 
-## Next 14 days (<n>)
-
-<!-- brief_data.py output, pasted: Submit, Attend, Register and Take tickets. -->
-
-## Hygiene
-
-<!-- brief_data.py output, pasted: tasks without a key and stale priorities. -->
+<!-- brief_data.py's "## Stale priorities (n): <ids>" line, pasted here when it printed one. -->
 
 ## README nudge
 

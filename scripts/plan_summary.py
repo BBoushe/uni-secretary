@@ -8,10 +8,11 @@ Usage:
 
 Default output (one line per item; an empty group is left out):
 
-    Plan <run_id>: <n> new, <n> updated, <n> priority changes, <n> past, <n> filtered, <n> files
+    Plan <run_id> · phase <phase>: <n> new, <n> updated, <n> priority changes, <n> past, <n> filtered, <n> files
+    Status: done <a> · failed <b> · sent <c> · pending <d>   (only once a todoist op is not pending)
     Read: <n> files · pages <read>/<total>[ · images capped in <k>]
-    + <content> · <due dd.mm[ HH:MM] or no date>[ · <effort>][ · group|individual][ · <priority>]
-    ~ <content or key> · <field old → new, …>
+    + <content> · <due dd.mm[ HH:MM] or no date>[ · <effort>][ · group|individual][ · <priority>][ · done|sent|failed: <error>]
+    ~ <content or key> · <field old → new, …>[ · done|sent|failed: <error>]
     Priority changes (<n>): <key> p3→p1, …            (one line, about 100 characters)
     Unchanged: <n>
     Past, not created (<n>): <titles…>                (about 100 characters)
@@ -153,6 +154,25 @@ def label_value(labels, prefix):
     return None
 
 
+def status_text(op):
+    """'done', 'sent' or 'failed: <error>' for the end of a line; '' while pending."""
+    status = op.get("status")
+    if status in (None, "pending"):
+        return ""
+    if status == "failed" and op.get("error"):
+        return f"failed: {op['error']}"
+    return str(status)
+
+
+def status_line(run):
+    """'Status: done a · failed b · sent c · pending d' once a todoist op has left pending.
+    Skip ops are never applied, so they are not counted."""
+    statuses = [str(op.get("status") or "pending") for op in run["todoist_ops"] if op.get("op") != "skip"]
+    if all(status == "pending" for status in statuses):
+        return None
+    return "Status: " + " · ".join(f"{name} {statuses.count(name)}" for name in ("done", "failed", "sent", "pending"))
+
+
 def create_line(op):
     labels = labels_of(op)
     parts = [str(op.get("content") or op.get("key", "")), short_date(op.get("due"))]
@@ -165,6 +185,9 @@ def create_line(op):
         parts.append("individual")
     if op.get("priority"):
         parts.append(str(op["priority"]))
+    status = status_text(op)
+    if status:
+        parts.append(status)
     return "+ " + " · ".join(parts)
 
 
@@ -180,7 +203,11 @@ def update_line(op):
             pieces.append(f"{short_date(old)} → {short_date(new)}")
         else:
             pieces.append(f"{field} {old} → {new}")
-    return " · ".join([f"~ {name}"] + ([", ".join(pieces)] if pieces else []))
+    parts = [f"~ {name}"] + ([", ".join(pieces)] if pieces else [])
+    status = status_text(op)
+    if status:
+        parts.append(status)
+    return " · ".join(parts)
 
 
 def priority_line(run):
@@ -230,11 +257,15 @@ def brief_lines(run):
     run_id = run.get("run_id", "?")
     files = len(run["file_ops"])
     lines = [
-        f"Plan {run_id}: {counts['create']} new, {counts['update'] - counts['reprioritize']} updated, "
+        f"Plan {run_id} · phase {run.get('phase', '?')}: {counts['create']} new, "
+        f"{counts['update'] - counts['reprioritize']} updated, "
         f"{counts['reprioritize']} priority changes, {counts['past']} past, "
         f"{counts['filtered']} filtered, {files} files",
-        read_line(run),
     ]
+    status = status_line(run)
+    if status:
+        lines.append(status)
+    lines.append(read_line(run))
 
     creates = sorted(
         (op for op in run["todoist_ops"] if op.get("op") == "create"),

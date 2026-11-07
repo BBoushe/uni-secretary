@@ -313,9 +313,35 @@ class PlanSummaryTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout
 
+    def apply_run(self):
+        """The audit's run after apply: one create done, one create failed."""
+        return {
+            "run_id": "2026-11-07T1000_s1_w2026_DS1",
+            "phase": "applying",
+            "todoist_ops": [
+                {"op": "create", "key": "DS1-LAB-01", "content": "Do Lab 1: Docker", "due": "2026-11-12",
+                 "status": "done", "priority": "p1"},
+                {"op": "create", "key": "DS1-SUB-LAB01", "content": "Submit Lab 1", "due": "2026-11-14T23:59",
+                 "status": "failed", "error": "section missing: run /secretary:setup", "priority": "p1"},
+            ],
+        }
+
+    def test_header_names_phase(self):
+        lines = self.run_brief_of(self.apply_run()).splitlines()
+        self.assertTrue(lines[0].startswith("Plan 2026-11-07T1000_s1_w2026_DS1 · phase applying: 2 new, "), lines[0])
+
+    def test_status_line_and_failed_error_after_apply(self):
+        out = self.run_brief_of(self.apply_run())
+        self.assertIn("Status: done 1 · failed 1 · sent 0 · pending 0\n", out)
+        self.assertIn("+ Do Lab 1: Docker · 12.11 · p1 · done\n", out)
+        self.assertIn("+ Submit Lab 1 · 14.11 23:59 · p1 · failed: section missing: run /secretary:setup\n", out)
+
+    def test_pending_plan_has_no_status_line(self):
+        self.assertNotIn("Status:", self.run_brief_of(self.brief_run()))
+
     def test_brief_output_has_one_line_per_item(self):
         lines = self.run_brief_of(self.brief_run()).splitlines()
-        self.assertEqual(lines[0], "Plan 2026-11-03T0900_s1_IDSE: 2 new, 1 updated, 1 priority changes, 1 past, 1 filtered, 3 files")
+        self.assertEqual(lines[0], "Plan 2026-11-03T0900_s1_IDSE · phase awaiting_confirmation: 2 new, 1 updated, 1 priority changes, 1 past, 1 filtered, 3 files")
         self.assertEqual(lines[1], "Read: 2 files · pages 16/18 · images capped in 1")
         self.assertEqual(lines[2], "+ Do Lab 1.2: Docker containers · 12.11 · hours · individual · p1")
         self.assertEqual(lines[3], "+ Submit Lab 1.2 · 14.11 23:59 · group · p1")
@@ -364,7 +390,7 @@ class PlanSummaryTests(unittest.TestCase):
     def test_brief_is_the_default_and_details_is_the_old_tables(self):
         brief = run_brief(os.path.join(FIXTURES, "run-example.json")).stdout
         self.assertFalse(brief.startswith("Plan: "))
-        self.assertIn("Plan 2026-11-02T1430_s1_IDSE:", brief)
+        self.assertIn("Plan 2026-11-02T1430_s1_IDSE · phase applying:", brief)
         self.assertTrue(run_summary(os.path.join(FIXTURES, "run-example.json")).stdout.startswith("Plan: create"))
 
     # --- log (--log) -------------------------------------------------------
