@@ -5,9 +5,8 @@ printed here and never applies these rules by hand.
 
 Usage:
     python3 scripts/schedule_lookup.py ids   --schedule F --course-folder MOD1-05_SaTS1 [--module-code CPC] [--schedule-ids A,B]
-    python3 scripts/schedule_lookup.py next  --schedule F --ids A,B --after YYYY-MM-DD [--components session,lecture,exercise,lab] [--day-before]
+    python3 scripts/schedule_lookup.py next  --schedule F --ids A,B --after YYYY-MM-DD [--components session,lecture,exercise,lab]
     python3 scripts/schedule_lookup.py match --schedule F --ids A,B --date YYYY-MM-DD [--lecture-no N]
-    python3 scripts/schedule_lookup.py catchup --schedule F --ids A,B --today YYYY-MM-DD
     python3 scripts/schedule_lookup.py review-due --schedule F --ids A,B --after YYYY-MM-DD --today YYYY-MM-DD
 
 Rules (reference/pipeline.md phase 2 step 9; reference/task-policy.md sections 2 and 3):
@@ -17,16 +16,15 @@ ids     --schedule-ids wins when given. Otherwise the courses whose code equals 
         course ids equal to or ending in _<module code>, case-insensitive.
 
 next    Candidates are events of the ids, with date strictly after --after, a
-        component in --components (default session,lecture,exercise,lab; with
-        --day-before the default is session,lecture), and optional not true.
+        component in --components (default session,lecture,exercise,lab), and
+        optional not true.
         Dropped: a date in a period with lectures false unless that period lists
         the date in its exceptions; an event in a period with
         regular_weekly_lectures_suspended true when its context is regular_week;
         an event in a period of kind exam_period. Sorted by date, then start.
         due is the date, with the start time only when time_basis is exact or
         start_only. needs_check is true when confidence is not high or time_basis
-        is not exact. With --day-before, due is the day before the event, without
-        a time, and needs_check is always false (the lecture-review rule).
+        is not exact.
 
 match   Candidates are events of the ids with component session or lecture. With
         --lecture-no N, an event whose session_no is N wins. Otherwise the event
@@ -35,12 +33,6 @@ match   Candidates are events of the ids with component session or lecture. With
 session_code (task-policy section 3): L for session and lecture, EX for exercise,
 LAB for lab and free_lab, each with a two-digit session_no. Without session_no,
 the event date.
-
-catchup Due date for the catch-up revisions of past lectures (one date per run). The
-        default is today + 14 days. If an exam or exam_day event of the ids, or a
-        period of kind exam_period, starts after today and on or before today + 14,
-        the due date is the day before the earliest such start. Output:
-        due=<date> reason=default | exam:<event id> | exam_period:<period id>.
 
 Output: key=value on one line per result, or the word none. Exit codes: 0 ok
 (including none), 2 usage error or unreadable schedule (message on stderr).
@@ -57,7 +49,6 @@ COMPONENTS = (
     "exam", "exam_day", "presentation_day",
 )
 NEXT_DEFAULT = ("session", "lecture", "exercise", "lab")
-DAY_BEFORE_DEFAULT = ("session", "lecture")
 MATCH_COMPONENTS = ("session", "lecture")
 MATCH_WINDOW_DAYS = 6
 EXACT_TIME_BASES = ("exact", "start_only")
@@ -219,7 +210,7 @@ def cmd_next(args):
         if unknown:
             raise UsageError(f"unknown component(s): {', '.join(unknown)}")
     else:
-        components = DAY_BEFORE_DEFAULT if args.day_before else NEXT_DEFAULT
+        components = NEXT_DEFAULT
     if not ids:
         return "none"
 
@@ -227,14 +218,10 @@ def cmd_next(args):
     if event is None:
         return "none"
 
-    if args.day_before:
-        due = (event["_day"] - datetime.timedelta(days=1)).isoformat()
-        needs_check = False
-    else:
-        due = event["_day"].isoformat()
-        if event.get("time_basis") in EXACT_TIME_BASES and event.get("start"):
-            due += "T" + event["start"]
-        needs_check = event.get("confidence") != "high" or event.get("time_basis") != "exact"
+    due = event["_day"].isoformat()
+    if event.get("time_basis") in EXACT_TIME_BASES and event.get("start"):
+        due += "T" + event["start"]
+    needs_check = event.get("confidence") != "high" or event.get("time_basis") != "exact"
 
     pairs = [
         ("event", event["id"]),
@@ -302,14 +289,6 @@ def catchup_due(schedule, ids, today):
     return start - datetime.timedelta(days=1), reason
 
 
-def cmd_catchup(args):
-    schedule = load_schedule(args.schedule)
-    ids = split_list(args.ids)
-    today = parse_day(args.today, "--today")
-    due, reason = catchup_due(schedule, ids, today)
-    return format_line([("due", due.isoformat()), ("reason", reason)])
-
-
 def cmd_review_due(args):
     """Due date of a lecture review: the day before the next lecture after the deck,
     when that is today or later. Otherwise the catch-up date, labelled 'catchup'."""
@@ -348,13 +327,6 @@ def build_parser():
     nxt.add_argument("--ids", required=True, help="comma-separated schedule course ids")
     nxt.add_argument("--after", required=True, help="YYYY-MM-DD; the match is strictly after it")
     nxt.add_argument("--components", help="comma-separated; default session,lecture,exercise,lab")
-    nxt.add_argument("--day-before", action="store_true",
-                     help="lecture-review due: the day before, no time, needs_check false")
-
-    catchup = sub.add_parser("catchup", help="due date for catch-up revisions of past lectures")
-    catchup.add_argument("--schedule", required=True)
-    catchup.add_argument("--ids", required=True, help="comma-separated schedule course ids")
-    catchup.add_argument("--today", required=True, help="YYYY-MM-DD")
 
     review = sub.add_parser("review-due", help="due date of a lecture review")
     review.add_argument("--schedule", required=True)
@@ -372,8 +344,7 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    handlers = {"ids": cmd_ids, "next": cmd_next, "match": cmd_match, "catchup": cmd_catchup,
-                "review-due": cmd_review_due}
+    handlers = {"ids": cmd_ids, "next": cmd_next, "match": cmd_match, "review-due": cmd_review_due}
     try:
         output = handlers[args.command](args)
     except UsageError as exc:

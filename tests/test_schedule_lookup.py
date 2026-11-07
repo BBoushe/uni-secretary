@@ -136,10 +136,6 @@ class ScheduleLookupTests(unittest.TestCase):
     def test_strictly_after_the_date(self):
         self.assertEqual(self.ok("next", "--schedule", FIXTURE, "--ids", "ALPHA", "--after", "2026-10-21"), "none\n")
 
-    def test_day_before_on_the_fixture(self):
-        out = self.ok("next", "--schedule", FIXTURE, "--ids", "ALPHA,BETA", "--after", "2026-10-18", "--day-before")
-        self.assertEqual(out, "event=E001 date=2026-10-19 due=2026-10-18 needs_check=false session_code=L06\n")
-
     def test_optional_exercise_is_never_the_next_session(self):
         self.assertEqual(self.ok("next", "--schedule", FIXTURE, "--ids", "BETA", "--after", "2026-10-18"), "none\n")
 
@@ -166,11 +162,6 @@ class ScheduleLookupTests(unittest.TestCase):
                 out = self.next_of([event("E010", "2026-11-03", start=None, time_basis=basis)])
                 self.assertIn("due=2026-11-03 needs_check=true", out)
 
-    def test_day_before_ignores_confidence_and_time_basis(self):
-        events = [event("E010", "2026-11-03", start="14:00", confidence="medium", time_basis="start_only")]
-        out = self.next_of(events, extra=["--day-before"])
-        self.assertEqual(out, "event=E010 date=2026-11-03 due=2026-11-02 needs_check=false session_code=2026-11-03\n")
-
     # --- next: components ------------------------------------------------
 
     def test_default_components_and_their_session_codes(self):
@@ -190,11 +181,6 @@ class ScheduleLookupTests(unittest.TestCase):
         events = [event("E001", "2026-11-03", component="exercise")]
         self.assertEqual(self.next_of(events, extra=["--components", "lecture"]), "none\n")
         self.assertIn("event=E001", self.next_of(events, extra=["--components", "exercise,lecture"]))
-
-    def test_day_before_defaults_to_session_and_lecture(self):
-        events = [event("E001", "2026-11-03", component="exercise"), event("E002", "2026-11-05", component="lecture")]
-        out = self.next_of(events, extra=["--day-before"])
-        self.assertIn("event=E002 date=2026-11-05 due=2026-11-04", out)
 
     def test_unknown_component_is_a_usage_error(self):
         path = self.schedule_file([])
@@ -310,52 +296,6 @@ class ScheduleLookupTests(unittest.TestCase):
         out = self.ok("match", "--schedule", self.schedule_file(events), "--ids", "ALPHA", "--date", "2026-11-12")
         self.assertTrue(out.startswith("event=E002"), out)
 
-    # --- catchup ------------------------------------------------------------
-
-    def catchup_of(self, events=(), periods=(), ids="ALPHA", today="2026-11-03"):
-        path = self.schedule_file(list(events), list(periods))
-        return self.ok("catchup", "--schedule", path, "--ids", ids, "--today", today).strip()
-
-    def test_catchup_default_is_today_plus_14(self):
-        self.assertEqual(self.catchup_of(), "due=2026-11-17 reason=default")
-
-    def test_catchup_moves_to_the_day_before_an_exam_inside_the_window(self):
-        exam = event("EX1", "2026-11-10", component="exam")
-        self.assertEqual(self.catchup_of([exam]), "due=2026-11-09 reason=exam:EX1")
-
-    def test_catchup_counts_exam_day_too(self):
-        exam = event("EX1", "2026-11-12", component="exam_day")
-        self.assertEqual(self.catchup_of([exam]), "due=2026-11-11 reason=exam:EX1")
-
-    def test_catchup_ignores_an_exam_of_another_unit(self):
-        exam = event("EX1", "2026-11-10", component="exam", course_id="BETA", course_code="MOD9-02")
-        self.assertEqual(self.catchup_of([exam]), "due=2026-11-17 reason=default")
-
-    def test_catchup_window_is_inclusive_at_today_plus_14_and_exclusive_at_today(self):
-        on_horizon = event("EX1", "2026-11-17", component="exam")
-        self.assertEqual(self.catchup_of([on_horizon]), "due=2026-11-16 reason=exam:EX1")
-        today_exam = event("EX2", "2026-11-03", component="exam")
-        self.assertEqual(self.catchup_of([today_exam]), "due=2026-11-17 reason=default")
-        beyond = event("EX3", "2026-11-18", component="exam")
-        self.assertEqual(self.catchup_of([beyond]), "due=2026-11-17 reason=default")
-
-    def test_catchup_exam_period_starting_inside_the_window(self):
-        periods = [period("P-EXAM", "2026-11-12", "2027-01-20", kind="exam_period")]
-        self.assertEqual(self.catchup_of(periods=periods), "due=2026-11-11 reason=exam_period:P-EXAM")
-
-    def test_catchup_earliest_start_wins_between_an_event_and_a_period(self):
-        exam = event("EX1", "2026-11-12", component="exam")
-        periods = [period("P-EXAM", "2026-11-08", "2027-01-20", kind="exam_period")]
-        self.assertEqual(self.catchup_of([exam], periods), "due=2026-11-07 reason=exam_period:P-EXAM")
-
-    def test_catchup_with_no_ids_still_uses_exam_periods(self):
-        periods = [period("P-EXAM", "2026-11-10", "2027-01-20", kind="exam_period")]
-        self.assertEqual(self.catchup_of(periods=periods, ids=""), "due=2026-11-09 reason=exam_period:P-EXAM")
-
-    def test_catchup_bad_today_is_a_usage_error(self):
-        path = self.schedule_file([])
-        self.assertIn("--today", self.usage("catchup", "--schedule", path, "--ids", "ALPHA", "--today", "2026-02-30"))
-
     # --- review-due --------------------------------------------------------
 
     def review_due_of(self, events=(), periods=(), ids="ALPHA", after="2026-10-19", today="2026-10-20"):
@@ -386,6 +326,19 @@ class ScheduleLookupTests(unittest.TestCase):
     def test_review_due_catchup_uses_an_exam_period_in_the_window(self):
         periods = [period("P-EXAM", "2026-10-28", "2027-01-20", kind="exam_period")]
         self.assertEqual(self.review_due_of(periods=periods), "due=2026-10-27 reason=exam_period:P-EXAM")
+
+    def test_review_due_catchup_window_ends_on_day_14_and_skips_today(self):
+        on_day_14 = event("EX14", "2026-11-03", component="exam")
+        self.assertEqual(self.review_due_of([on_day_14]), "due=2026-11-02 reason=exam:EX14")
+        on_day_15 = event("EX15", "2026-11-04", component="exam")
+        self.assertEqual(self.review_due_of([on_day_15]), "due=2026-11-03 reason=catchup")
+        today_exam = event("EX0", "2026-10-20", component="exam")
+        self.assertEqual(self.review_due_of([today_exam]), "due=2026-11-03 reason=catchup")
+
+    def test_review_due_catchup_takes_the_earliest_exam_start(self):
+        exam = event("EX1", "2026-10-30", component="exam")
+        periods = [period("P-EXAM", "2026-10-28", "2027-01-20", kind="exam_period")]
+        self.assertEqual(self.review_due_of([exam], periods=periods), "due=2026-10-27 reason=exam_period:P-EXAM")
 
     def test_review_due_uses_the_earliest_lecture_after_the_deck(self):
         later = event("L2", "2026-11-02", component="lecture")

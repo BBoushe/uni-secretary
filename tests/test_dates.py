@@ -134,18 +134,6 @@ class DatesTests(unittest.TestCase):
         self.assertEqual(self.ok("offset", "--date", "2026-11-14", "--days", "-2"), "date=2026-11-12\n")
         self.assertEqual(self.ok("offset", "--date", "2026-11-14", "--days", "7"), "date=2026-11-21\n")
 
-    def test_offset_is_raised_to_the_minimum(self):
-        self.assertEqual(self.ok("offset", "--date", "2026-11-04", "--days", "-2", "--min", "2026-11-03"),
-                         "date=2026-11-03\n")
-
-    def test_offset_below_the_minimum_is_raised_to_it(self):
-        self.assertEqual(self.ok("offset", "--date", "2026-10-30", "--days", "-2", "--min", "2026-11-03"),
-                         "date=2026-11-03\n")
-
-    def test_offset_on_the_minimum_is_unchanged(self):
-        self.assertEqual(self.ok("offset", "--date", "2026-11-05", "--days", "-2", "--min", "2026-11-03"),
-                         "date=2026-11-03\n")
-
     def test_offset_crosses_month_and_year(self):
         self.assertEqual(self.ok("offset", "--date", "2027-01-01", "--days", "-2"), "date=2026-12-30\n")
 
@@ -163,13 +151,8 @@ class DatesTests(unittest.TestCase):
         self.assertEqual(self.ok("offset", "--date", "2026-11-03", "--days", "-2", "--today", "2026-11-04"),
                          "date=2026-11-01\n")
 
-    def test_offset_with_min_and_today_applies_both_floors(self):
-        self.assertEqual(self.ok("offset", "--date", "2026-11-05", "--days", "-2", "--min", "2026-11-06",
-                                 "--today", "2026-11-04"), "date=2026-11-06\n")
-
     def test_offset_rejects_bad_dates_and_days(self):
         self.assertIn("--date", self.usage("offset", "--date", "2026-02-30", "--days", "1"))
-        self.assertIn("--min", self.usage("offset", "--date", "2026-11-14", "--days", "1", "--min", "soon"))
         self.assertEqual(self.run_script("offset", "--date", "2026-11-14", "--days", "two").returncode, 2)
         self.assertIn("--today", self.usage("offset", "--date", "2026-11-14", "--days", "1", "--today", "soon"))
 

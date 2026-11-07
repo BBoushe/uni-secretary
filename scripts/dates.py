@@ -6,7 +6,7 @@ Usage:
     python3 scripts/dates.py week --start YYYY-MM-DD --date YYYY-MM-DD
     python3 scripts/dates.py windows --since YYYY-MM-DD [--until YYYY-MM-DD]
     python3 scripts/dates.py past-due --today YYYY-MM-DD --file <tsv: key<TAB>due>
-    python3 scripts/dates.py offset --date YYYY-MM-DD --days N [--min YYYY-MM-DD] [--today YYYY-MM-DD]
+    python3 scripts/dates.py offset --date YYYY-MM-DD --days N [--today YYYY-MM-DD]
 
 Output (key=value on one line, except past-due):
     run-id     run_id=YYYY-MM-DDTHHMM_<semester>_<unit> today=YYYY-MM-DD   (local time)
@@ -14,10 +14,9 @@ Output (key=value on one line, except past-due):
                N = floor((date - start) / 7) + 1; sunday is the Sunday on or after date.
     windows    one "since=YYYY-MM-DD until=YYYY-MM-DD" line per window, consecutive,
                each at most 90 days inclusive. --until defaults to today (local time).
-    offset     date=<D+N>, raised to --min when that is earlier. With --today T and
-               D >= T, the result is also raised to T; when D < T there is no floor
-               from T. A Do ticket is offset -2 from its Submit date, not before today:
-               offset --date <submit> --days -2 --today <today>.
+    offset     date=<D+N>. With --today T and D >= T, the result is raised to T; when
+               D < T there is no floor from T. A Do ticket is offset -2 from its Submit
+               date, not before today: offset --date <submit> --days -2 --today <today>.
     past-due   the keys whose due date (the date part of the due value) is before
                today, one per line in file order, or "none". A due value that is
                empty means no due date and is never past due. A header line whose
@@ -85,10 +84,6 @@ def cmd_windows(args):
 def cmd_offset(args):
     day = parse_day(args.date, "--date")
     result = day + datetime.timedelta(days=args.days)
-    if args.min is not None:
-        floor = parse_day(args.min, "--min")
-        if result < floor:
-            result = floor
     if args.today is not None:
         today = parse_day(args.today, "--today")
         if day >= today and result < today:
@@ -141,10 +136,9 @@ def build_parser():
     windows.add_argument("--since", required=True, help="first day, YYYY-MM-DD")
     windows.add_argument("--until", help="last day, YYYY-MM-DD; defaults to today")
 
-    offset = sub.add_parser("offset", help="a date N days from another, not before --min or --today")
+    offset = sub.add_parser("offset", help="a date N days from another, not before --today")
     offset.add_argument("--date", required=True, help="the base date, YYYY-MM-DD")
     offset.add_argument("--days", required=True, type=int, help="days to add; negative to go back")
-    offset.add_argument("--min", help="lower bound, YYYY-MM-DD; the result is raised to it")
     offset.add_argument("--today", help="YYYY-MM-DD; when the base date is today or later, the result is raised to it")
 
     past = sub.add_parser("past-due", help="keys whose due date is before today")
