@@ -137,6 +137,24 @@ class AppendSummariesTests(unittest.TestCase):
         self.assertTrue(result.stdout.endswith("appended 1, skipped 0\n"))
         self.assertTrue(os.path.isfile(self.table))
 
+    def test_latin1_summaries_file_is_an_error_for_that_input_only(self):
+        other_folder = os.path.join(self.root, "s1_w2026", "MOD1-02_OTHER", "lectures")
+        os.makedirs(other_folder)
+        original = "# IDSE lecture summaries\n\nGrüße\n".encode("latin-1")
+        with open(self.table, "wb") as handle:
+            handle.write(original)
+        other = lecture_input(file="IDSE_L06.pdf", size_bytes=10, lecture_no=6, deck_date="2026-11-04",
+                              summary_index="s1_w2026/MOD1-02_OTHER/lectures/summaries.md", unit="OTHER")
+        result = self.run_script(self.write_run([lecture_input(), other]))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertIn(f"error: IDSE_L05.pdf: {INDEX} is not UTF-8; not changed", result.stdout)
+        self.assertEqual(result.stdout.splitlines()[-1], "appended 1, skipped 0")
+        with open(self.table, "rb") as handle:
+            self.assertEqual(handle.read(), original)
+        with open(os.path.join(other_folder, "summaries.md"), encoding="utf-8") as handle:
+            self.assertIn("| 2026-11-04 | 6 | IDSE_L06.pdf | 10 |", handle.read())
+
     def test_summary_index_with_dot_dot_is_refused(self):
         bad = lecture_input(summary_index="s1_w2026/../../outside/lectures/summaries.md")
         result = self.run_script(self.write_run([bad]))

@@ -143,8 +143,11 @@ def append_input(root, run_id, item):
         return False, False, f"{name}: folder missing"
 
     if os.path.isfile(path):
-        with open(path, encoding="utf-8") as handle:
-            text = handle.read()
+        try:
+            with open(path, encoding="utf-8") as handle:
+                text = handle.read()
+        except UnicodeDecodeError:
+            return False, False, f"{name}: {item['summary_index']} is not UTF-8; not changed"
         mode = stat.S_IMODE(os.stat(path).st_mode)
     else:
         if not item.get("unit"):
