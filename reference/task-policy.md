@@ -206,9 +206,10 @@ source: IDSE_L05.pdf p.4
 2026-10-20: created (source: IDSE_L05.pdf p.4)
 ```
 
-**Fixed texts.** Two tickets have a fixed `about`, so the reader does not write it:
+**Fixed texts.** Two kinds of ticket get their `about` from a fixed rule, so the reader does not write it:
 
 - Rollup task: `Go through this week's resources.`
+- Derived Submit (a `Submit` ticket made from a `Do` candidate, with no `about` of its own): `Upload <assignment>`, then the README's `Submission` value (`: <value>`) and `Late policy` value (`; late: <value>`), each only when set and not `unknown` or `none`, cut to 160 characters. `render_description.py` builds it from the unit README (`--readme`).
 
 Every other `about` comes from the reader (`agents/reader.md`) or, for lecture reviews, from the digest summary.
 

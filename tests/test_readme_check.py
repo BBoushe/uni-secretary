@@ -14,6 +14,9 @@ TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.dirname(TESTS_DIR)
 SCRIPT = os.path.join(PLUGIN_ROOT, "scripts", "readme_check.py")
 TEMPLATE = os.path.join(PLUGIN_ROOT, "reference", "templates", "course-README.md")
+sys.path.insert(0, os.path.join(PLUGIN_ROOT, "scripts"))
+
+import readme_check  # noqa: E402
 
 FILLED = """<!-- Course context. -->
 
@@ -98,6 +101,25 @@ class ReadmeCheckTests(unittest.TestCase):
     def edit(self, old, new):
         assert FILLED.count(old) == 1, old
         return self.write(FILLED.replace(old, new))
+
+    # --- field_value (the value of one field, for other scripts) -----------
+
+    def test_field_value_reads_optional_fields(self):
+        text = FILLED.replace("- **Submission:** one PDF per team on ILIAS",
+                              "- **Submission:** one PDF per team on ILIAS\n- **Late policy:** no late uploads")
+        self.assertEqual(readme_check.field_value(text, "Recurring rules", "Submission"),
+                         "one PDF per team on ILIAS")
+        self.assertEqual(readme_check.field_value(text, "Recurring rules", "Late policy"), "no late uploads")
+        self.assertEqual(readme_check.field_value(text, "Facts", "Platform"),
+                         "ILIAS course link https://ilias.example/idse")
+        self.assertIsNone(readme_check.field_value(text, "Recurring rules", "Team"))
+
+    def test_field_value_unknown_is_none(self):
+        for value in ("unknown", "Unknown", "none", "NONE", "-", "", "<e.g. no late uploads>"):
+            with self.subTest(value=value):
+                text = FILLED.replace("- **Submission:** one PDF per team on ILIAS",
+                                      f"- **Submission:** {value}")
+                self.assertIsNone(readme_check.field_value(text, "Recurring rules", "Submission"))
 
     # --- whole files ---------------------------------------------------
 

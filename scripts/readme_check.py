@@ -40,6 +40,9 @@ and "ok" when complete. With --json the output is one line:
 
 Exit codes: 0 complete, 1 any other state, 2 file missing or unreadable
 (state: missing is still printed first).
+
+Other scripts read one field with field_value(text, section, label): its value,
+or None when it is missing, a placeholder, unknown or none.
 """
 
 import argparse
@@ -103,7 +106,7 @@ def continuation(lines, start):
     return " ".join(part for part in collected if part)
 
 
-def field_value(lines, label):
+def value_in_lines(lines, label):
     """The value of '**<label>:**': the text after it on its line, or the continuation lines
     when that text is empty. None when the label is absent."""
     pattern = re.compile(r"\*\*" + re.escape(label) + r":?\*\*:?\s*(.*)$")
@@ -115,6 +118,16 @@ def field_value(lines, label):
                 return value
             return continuation(lines, index + 1)
     return None
+
+
+def field_value(text, section, label):
+    """The value of one field in a '## <section>' of a README, or None when it is missing,
+    a placeholder, or 'unknown' or 'none'."""
+    lines = level_two_sections(COMMENT_RE.sub("", text)).get(section.lower())
+    value = value_in_lines(lines, label) if lines is not None else None
+    if is_missing(value) or value.strip().lower() in ("unknown", "none"):
+        return None
+    return value.strip()
 
 
 def is_placeholder(value):
@@ -156,7 +169,7 @@ def field_values(text):
     values = {}
     for section, label in REQUIRED:
         lines = sections.get(section.lower())
-        values[label] = field_value(lines, label) if lines is not None else None
+        values[label] = value_in_lines(lines, label) if lines is not None else None
     missing = [label for _, label in REQUIRED if is_missing(values[label])]
     return missing, values
 

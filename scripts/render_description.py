@@ -2,12 +2,18 @@
 """Fill the Todoist description of every create op in a run file.
 
 Usage:
-    python3 scripts/render_description.py <run-file>
+    python3 scripts/render_description.py <run-file> [--readme SECTION=PATH ...]
 
 The description layout lives here and nowhere else, so the model never writes
 it. validate_config.py rebuilds the text with render(op) and compares it with
 the stored description. Every create op is re-rendered on each run, so running
 the script twice changes nothing.
+
+A derived Submit (a create op without parent_key or about whose content starts
+with "Submit ") gets its about first: "Upload <assignment>", then the Submission
+and Late policy values of its section's README when --readme SECTION=PATH gives
+that README (repeat it for each unit section in the run). The about is cut to
+160 characters. It is stored in the run file, so render(op) still matches it.
 
 render(op) is the pure function: it returns the text for one op. It raises
 ValueError when a create op without parent_key has no about or no created_on.
@@ -30,7 +36,8 @@ one, the due part only when it has a due date):
     <created_on>: created (source: <source>)
 
 Exit codes: 0 ok (prints "rendered N"), 1 an op cannot be rendered (a message
-per op on stdout; nothing written), 2 unreadable run file or usage error.
+per op on stdout; nothing written), 2 unreadable run file or README, or usage
+error.
 """
 
 import argparse
@@ -41,7 +48,10 @@ import stat
 import sys
 import tempfile
 
+from readme_check import field_value
+
 LINE_BREAKS = re.compile(r"[\r\n]+")
+ABOUT_LIMIT = 160
 
 
 class UsageError(Exception):
@@ -90,6 +100,33 @@ def render(op):
     return "\n".join(lines)
 
 
+def derived_about(op, readme=None):
+    """The about of a Submit ticket that has none: 'Upload <assignment>', then the README's
+    Submission and Late policy values when it has them."""
+    about = f"Upload {clean(op['content'][len('Submit '):])}"
+    if readme is not None:
+        submission = field_value(readme, "Recurring rules", "Submission")
+        late = field_value(readme, "Recurring rules", "Late policy")
+        if submission:
+            about += f": {submission}"
+        if late:
+            about += f"; late: {late}"
+    about = clean(about)
+    return about if len(about) <= ABOUT_LIMIT else about[:ABOUT_LIMIT - 1] + "…"
+
+
+def readme_spec(value):
+    """'SECTION=PATH' becomes (SECTION, text of the README at PATH)."""
+    section, sep, path = value.partition("=")
+    if not sep or not section or not path:
+        raise argparse.ArgumentTypeError(f"expected SECTION=PATH, got {value!r}")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return section, handle.read()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise argparse.ArgumentTypeError(f"cannot read {path}: {getattr(exc, 'strerror', None) or exc}")
+
+
 def load_run(path):
     try:
         with open(path, encoding="utf-8") as handle:
@@ -124,11 +161,14 @@ def write_run(run, path):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Render the Todoist description of create ops that have an action.",
+        description="Render the Todoist description of every create op.",
         epilog="Exit codes: 0 ok, 1 an op cannot be rendered (nothing written), 2 usage or read error.",
     )
     parser.add_argument("run_file", help="path to the run file")
+    parser.add_argument("--readme", type=readme_spec, action="append", default=[], metavar="SECTION=PATH",
+                        help="the unit README of a section, for the Submit tickets (repeatable)")
     args = parser.parse_args(argv)
+    readmes = dict(args.readme)
 
     try:
         run = load_run(args.run_file)
@@ -142,6 +182,8 @@ def main(argv=None):
     for index, op in enumerate(todoist_ops if isinstance(todoist_ops, list) else []):
         if not isinstance(op, dict) or op.get("op") != "create":
             continue
+        if not op.get("parent_key") and not op.get("about") and str(op.get("content", "")).startswith("Submit "):
+            op["about"] = derived_about(op, readmes.get(op.get("section")))
         try:
             text = render(op)
         except (KeyError, ValueError) as exc:

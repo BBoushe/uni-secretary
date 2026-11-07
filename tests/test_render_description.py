@@ -63,6 +63,20 @@ SUBTASK_OP = {
     "created_on": "2026-10-28",
 }
 
+SUBMIT_OP = {
+    "op": "create", "key": "DS1-SUB-LAB01-1", "uuid": "u3", "content": "Submit Lab 1",
+    "source": "DS1_L02.pdf p.4", "due": "2026-11-14T23:59", "section": "DS1", "semester": "s1_w2026",
+    "status": "pending", "labels": ["deliverable", "group"], "priority": "p2", "created_on": "2026-11-02",
+}
+
+README_RULES = """# DS1
+
+## Recurring rules
+
+- **Submission:** one PDF per group on ILIAS
+- **Late policy:** no late uploads
+"""
+
 
 class RenderTests(unittest.TestCase):
 
@@ -126,8 +140,14 @@ class RenderScriptTests(unittest.TestCase):
             json.dump({"run_id": "2026-11-02T1430_s1_IDSE", "todoist_ops": ops}, handle)
         return path
 
-    def run_script(self, path):
-        return subprocess.run([sys.executable, SCRIPT, path], capture_output=True, text=True)
+    def run_script(self, path, *args):
+        return subprocess.run([sys.executable, SCRIPT, path, *args], capture_output=True, text=True)
+
+    def write_readme(self, text):
+        path = os.path.join(self.tmp, "README.md")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        return path
 
     def load(self, path):
         with open(path, encoding="utf-8") as handle:
@@ -178,6 +198,48 @@ class RenderScriptTests(unittest.TestCase):
         result = self.run_script(path)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("todoist_ops[1]: cannot render (created_on is required for a create op)", result.stdout)
+        with open(path, "rb") as handle:
+            self.assertEqual(handle.read(), before)
+
+    def test_submit_about_without_readme(self):
+        path = self.write_run([dict(SUBMIT_OP)])
+        result = self.run_script(path)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        op = self.load(path)["todoist_ops"][0]
+        self.assertEqual(op["about"], "Upload Lab 1")
+        self.assertTrue(op["description"].startswith("Upload Lab 1\n"))
+
+    def test_submit_about_from_readme(self):
+        path = self.write_run([dict(SUBMIT_OP)])
+        result = self.run_script(path, "--readme", f"DS1={self.write_readme(README_RULES)}")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        op = self.load(path)["todoist_ops"][0]
+        self.assertEqual(op["about"], "Upload Lab 1: one PDF per group on ILIAS; late: no late uploads")
+        self.assertTrue(op["description"].startswith(op["about"] + "\n"))
+
+    def test_submit_with_own_about_is_untouched(self):
+        path = self.write_run([dict(SUBMIT_OP, about="Hand-written about")])
+        result = self.run_script(path, "--readme", f"DS1={self.write_readme(README_RULES)}")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.load(path)["todoist_ops"][0]["about"], "Hand-written about")
+
+    def test_long_submit_about_is_cut_to_160(self):
+        readme = self.write_readme("## Recurring rules\n\n- **Submission:** " + "x" * 200 + "\n")
+        path = self.write_run([dict(SUBMIT_OP)])
+        result = self.run_script(path, "--readme", f"DS1={readme}")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        about = self.load(path)["todoist_ops"][0]["about"]
+        self.assertEqual(len(about), 160)
+        self.assertTrue(about.startswith("Upload Lab 1: xxx"))
+        self.assertTrue(about.endswith("…"))
+
+    def test_unreadable_readme_exits_2_and_writes_nothing(self):
+        path = self.write_run([dict(SUBMIT_OP)])
+        with open(path, "rb") as handle:
+            before = handle.read()
+        result = self.run_script(path, "--readme", f"DS1={os.path.join(self.tmp, 'missing.md')}")
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("cannot read", result.stderr)
         with open(path, "rb") as handle:
             self.assertEqual(handle.read(), before)
 
