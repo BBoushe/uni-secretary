@@ -36,7 +36,11 @@ import os
 import re
 import shutil
 import sys
-import tempfile
+
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
+from _common import ReadError, load_json_object, write_atomic  # noqa: E402
 
 SEMESTER_RE = re.compile(r"s[1-4]_[ws]\d{4}")
 COURSE_RE = re.compile(r"MOD\d+-\d{2}_[A-Za-z0-9]+")
@@ -95,14 +99,9 @@ def source_folder(run_dir):
 
 def load_run(path):
     try:
-        with open(path, encoding="utf-8") as handle:
-            run = json.load(handle)
-    except OSError as exc:
-        raise RunFileError(f"cannot read run file: {exc.strerror or exc}")
-    except json.JSONDecodeError as exc:
-        raise RunFileError(f"run file is not valid JSON: {exc.msg} (line {exc.lineno})")
-    if not isinstance(run, dict):
-        raise RunFileError("run file must contain a JSON object")
+        run = load_json_object(path)
+    except ReadError as exc:
+        raise RunFileError(str(exc))
     for key in ("file_ops", "inputs", "todoist_ops"):
         if not isinstance(run.get(key, []), list):
             raise RunFileError(f"run file field '{key}' must be a list")
@@ -119,22 +118,8 @@ def check_phase(run):
 
 
 def write_run(run, path):
-    """Write the run file atomically: temp file in the same folder, then os.replace."""
-    directory = os.path.dirname(path)
-    mode = os.stat(path).st_mode & 0o777
-    fd, tmp_path = tempfile.mkstemp(dir=directory, prefix=".secretary-run-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(run, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(tmp_path, mode)
-        os.replace(tmp_path, path)
-    except BaseException:
-        if os.path.lexists(tmp_path):
-            os.unlink(tmp_path)
-        raise
+    """Write the run file atomically (see _common.write_atomic)."""
+    write_atomic(path, json.dumps(run, ensure_ascii=False, indent=2) + "\n")
 
 
 def is_module_folder(name):

@@ -44,11 +44,13 @@ import argparse
 import json
 import os
 import re
-import stat
 import sys
-import tempfile
 
-from readme_check import field_value
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
+from _common import ReadError, load_json_object, write_atomic  # noqa: E402
+from readme_check import field_value  # noqa: E402
 
 LINE_BREAKS = re.compile(r"[\r\n]+")
 ABOUT_LIMIT = 160
@@ -129,34 +131,14 @@ def readme_spec(value):
 
 def load_run(path):
     try:
-        with open(path, encoding="utf-8") as handle:
-            run = json.load(handle)
-    except OSError as exc:
-        raise UsageError(f"cannot read {path}: {exc.strerror or exc}")
-    except ValueError as exc:
-        raise UsageError(f"{path} is not valid JSON: {exc}")
-    if not isinstance(run, dict):
-        raise UsageError(f"{path} must contain a JSON object")
-    return run
+        return load_json_object(path)
+    except ReadError as exc:
+        raise UsageError(str(exc))
 
 
 def write_run(run, path):
     """Write atomically, keeping the file's permissions."""
-    directory = os.path.dirname(os.path.abspath(path))
-    mode = stat.S_IMODE(os.stat(path).st_mode)
-    fd, tmp_path = tempfile.mkstemp(dir=directory, prefix=".secretary-run-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(run, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(tmp_path, mode)
-        os.replace(tmp_path, path)
-    except BaseException:
-        if os.path.lexists(tmp_path):
-            os.unlink(tmp_path)
-        raise
+    write_atomic(path, json.dumps(run, ensure_ascii=False, indent=2) + "\n")
 
 
 def main(argv=None):

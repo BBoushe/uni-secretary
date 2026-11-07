@@ -27,11 +27,15 @@ Exit codes: 0 ok, 2 usage error (bad date, bad arguments, unreadable file).
 
 import argparse
 import datetime
-import re
+import os
 import sys
 
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
+from _common import parse_day as _parse_day  # noqa: E402
+
 WINDOW_DAYS = 90
-DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class UsageError(Exception):
@@ -39,12 +43,10 @@ class UsageError(Exception):
 
 
 def parse_day(value, what):
-    if not isinstance(value, str) or not DATE_RE.fullmatch(value):
-        raise UsageError(f"{what} must be YYYY-MM-DD, got {value!r}")
     try:
-        return datetime.date.fromisoformat(value)
-    except ValueError:
-        raise UsageError(f"{what} is not a real calendar date: {value!r}")
+        return _parse_day(value, what)
+    except ValueError as exc:
+        raise UsageError(str(exc))
 
 
 def today_local():

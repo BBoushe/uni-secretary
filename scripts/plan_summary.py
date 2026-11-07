@@ -38,9 +38,14 @@ Exit codes: 0 success, 2 usage, read, or run-file shape error (message on stderr
 """
 
 import argparse
-import json
+import os
 import re
 import sys
+
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
+from _common import ReadError, load_json_object, md_cell  # noqa: E402
 
 LIST_FIELDS = ("inputs", "todoist_ops", "file_ops", "questions", "filtered", "awaiting_filing", "past")
 OP_ORDER = {"create": 0, "update": 1, "skip": 2}
@@ -58,16 +63,9 @@ class ShapeError(Exception):
 def load_run(path):
     """Read and shape-check the run file. Raises ShapeError with a readable message."""
     try:
-        with open(path, encoding="utf-8") as handle:
-            run = json.load(handle)
-    except OSError as exc:
-        raise ShapeError(f"cannot read {path}: {exc.strerror or exc}")
-    except UnicodeDecodeError as exc:
-        raise ShapeError(f"{path} is not valid UTF-8: {exc.reason}")
-    except json.JSONDecodeError as exc:
-        raise ShapeError(f"not valid JSON: {exc.msg} (line {exc.lineno})")
-    if not isinstance(run, dict):
-        raise ShapeError("run file must contain a JSON object")
+        run = load_json_object(path)
+    except ReadError as exc:
+        raise ShapeError(str(exc))
 
     for field in LIST_FIELDS:
         value = run.get(field)
@@ -316,13 +314,9 @@ def format_brief(run):
 
 # --- details (--details) ----------------------------------------------------
 
-def _cell(value):
-    return str(value if value is not None else "").replace("|", "\\|").replace("\n", " ")
-
-
 def _table(headers, rows):
     lines = ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
-    lines += ["| " + " | ".join(_cell(value) for value in row) + " |" for row in rows]
+    lines += ["| " + " | ".join(md_cell(value) for value in row) + " |" for row in rows]
     return lines
 
 
@@ -457,16 +451,12 @@ def format_details(run):
 
 # --- log (--log) --------------------------------------------------------------
 
-def _md_cell(value):
-    return str(value if value is not None else "").replace("|", "\\|").replace("\n", " ").strip()
-
-
 def _md_table(headers, rows):
     """A markdown table, or the word none for no rows."""
     if not rows:
         return "none"
     lines = ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
-    lines += ["| " + " | ".join(_md_cell(value) for value in row) + " |" for row in rows]
+    lines += ["| " + " | ".join(md_cell(value) for value in row) + " |" for row in rows]
     return "\n".join(lines)
 
 

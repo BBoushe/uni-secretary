@@ -15,7 +15,6 @@ rejected. Run and schedule files are JSON. Schema validation needs jsonschema.
 """
 
 import argparse
-import datetime
 import json
 import os
 import re
@@ -25,6 +24,7 @@ SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.dirname(SCRIPTS_DIR)
 if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)  # the priority rule and the module folder rule live in their own scripts
+from _common import parse_day  # noqa: E402
 CONFIG_SCHEMA = os.path.join(PLUGIN_ROOT, "reference", "config.schema.json")
 RUN_SCHEMA = os.path.join(PLUGIN_ROOT, "reference", "run-file.schema.json")
 SCHEDULE_SCHEMA = os.path.join(PLUGIN_ROOT, "reference", "schedule.schema.json")
@@ -177,15 +177,6 @@ def schema_errors(validator, document, kind):
     return results
 
 
-def names_file(text, name):
-    """True if text names the file as a whole token (same rule as move_files.py)."""
-    pattern = re.compile(
-        r"(?<![A-Za-z0-9_.\-])" + re.escape(name) + r"(?![A-Za-z0-9_\-]|\.[A-Za-z0-9])",
-        re.IGNORECASE,
-    )
-    return pattern.search(text) is not None
-
-
 def is_iso_date(value):
     return isinstance(value, str) and DATE_RE.fullmatch(value) is not None
 
@@ -215,10 +206,8 @@ def check_global_ranges(document):
 
 def parse_date(value):
     """date for an ISO string, or None if it is not a real calendar date."""
-    if not is_iso_date(value):
-        return None
     try:
-        return datetime.date.fromisoformat(value)
+        return parse_day(value, "date")
     except ValueError:
         return None
 
@@ -457,7 +446,7 @@ def check_run_intro(document):
 
 def check_run_consistency(document):
     """Cross-field checks that JSON Schema cannot express for run files."""
-    from move_files import is_priority_only_update
+    from move_files import is_priority_only_update, names_file
 
     problems = []
     problems.extend(check_run_priorities(document))

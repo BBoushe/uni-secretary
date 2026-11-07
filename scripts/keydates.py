@@ -15,9 +15,13 @@ Exit codes: 0 ok (the table is printed; a header alone when there are no rows),
 """
 
 import argparse
-import json
-import re
+import os
 import sys
+
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
+from _common import ReadError, load_json_object, md_cell  # noqa: E402
 
 HEADER = "| Date | What | Key | Source |"
 RULE = "|------|------|-----|--------|"
@@ -27,11 +31,6 @@ PENDING_STATUS = "pending"
 
 class UsageError(Exception):
     """Unreadable run file or bad arguments. Exit code 2."""
-
-
-def cell(value):
-    text = "" if value is None else str(value)
-    return re.sub(r"[\r\n]+", " ", text).replace("|", "\\|").strip()
 
 
 def due_of(op):
@@ -75,21 +74,15 @@ def build_table(run, include_pending):
     rows.sort(key=lambda item: item[0])
     lines = [HEADER, RULE]
     for _, cells in rows:
-        lines.append("| " + " | ".join(cell(value) for value in cells) + " |")
+        lines.append("| " + " | ".join(md_cell(value) for value in cells) + " |")
     return "\n".join(lines)
 
 
 def load_run(path):
     try:
-        with open(path, encoding="utf-8") as handle:
-            run = json.load(handle)
-    except OSError as exc:
-        raise UsageError(f"cannot read {path}: {exc.strerror or exc}")
-    except ValueError as exc:
-        raise UsageError(f"{path} is not valid JSON: {exc}")
-    if not isinstance(run, dict):
-        raise UsageError(f"{path} must contain a JSON object")
-    return run
+        return load_json_object(path)
+    except ReadError as exc:
+        raise UsageError(str(exc))
 
 
 def main(argv=None):

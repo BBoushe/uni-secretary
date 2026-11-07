@@ -41,8 +41,14 @@ Output: key=value on one line per result, or the word none. Exit codes: 0 ok
 import argparse
 import datetime
 import json
+import os
 import re
 import sys
+
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
+from _common import parse_day as _parse_day  # noqa: E402
 
 COMPONENTS = (
     "session", "lecture", "exercise", "lab", "free_lab",
@@ -54,7 +60,6 @@ MATCH_WINDOW_DAYS = 6
 EXACT_TIME_BASES = ("exact", "start_only")
 CODE_PREFIX = {"session": "L", "lecture": "L", "exercise": "EX", "lab": "LAB", "free_lab": "LAB"}
 MOD_RE = re.compile(r"^(MOD\d+-\d{2})(?:_|$)")
-DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class UsageError(Exception):
@@ -62,12 +67,10 @@ class UsageError(Exception):
 
 
 def parse_day(value, where):
-    if not isinstance(value, str) or not DATE_RE.fullmatch(value):
-        raise UsageError(f"{where} must be a YYYY-MM-DD date, got {value!r}")
     try:
-        return datetime.date.fromisoformat(value)
-    except ValueError:
-        raise UsageError(f"{where} is not a real calendar date: {value!r}")
+        return _parse_day(value, where)
+    except ValueError as exc:
+        raise UsageError(str(exc))
 
 
 def split_list(text):
