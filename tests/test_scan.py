@@ -192,12 +192,14 @@ class BoilerplateAndHitTests(ScanTestCase):
             ["Closing remarks for the week", FOOTER],
         ])
 
-    def test_footer_is_boilerplate_and_only_the_real_submit_line_is_a_hit(self):
+    def test_footer_is_boilerplate_and_only_the_real_submit_line_needs_a_line(self):
         _, data = self.scan_document("IDSE_L05.pdf", self.four_page_lecture(), *SEMESTER)
 
         self.assertTrue(any(s.startswith("IDSE WS") for s in data["boilerplate"]), data["boilerplate"])
-        self.assertEqual(len(data["hits"]), 1, data["hits"])
-        hit = data["hits"][0]
+        # The footer's first copy is a hit, but only a hint: its date is the whole line.
+        self.assertEqual([(h["id"], h["needs_line"]) for h in data["hits"]],
+                         [("p1-h1", False), ("p2-h1", True)], data["hits"])
+        hit = data["hits"][1]
         self.assertEqual(hit["id"], "p2-h1")
         self.assertEqual(hit["page"], 2)
         self.assertEqual(hit["line"], "Submit your solution by 14.11.2026 23:59 via ILIAS.")
@@ -226,6 +228,25 @@ class BoilerplateAndHitTests(ScanTestCase):
 
         self.assertIn("#", data["boilerplate"])
         self.assertEqual(data["hits"], [])
+
+    def test_repeated_deadline_header_gives_one_hit(self):
+        pages = [["Lab 3 - Abgabe: 14.11.2026 23:59", "Normal forms, first body text"],
+                 ["Lab 3 - Abgabe: 14.11.2026 23:59", "Dependency closure, second body"],
+                 ["Lab 3 - Abgabe: 14.11.2026 23:59", "Decomposition, third body text"],
+                 ["Lab 3 - Abgabe: 14.11.2026 23:59", "Closing remarks, fourth body"]]
+        _, data = self.scan_document("lab3.pdf", make_pdf_lines(pages), *SEMESTER)
+
+        self.assertEqual([(hit["id"], hit["page"]) for hit in data["hits"]], [("p1-h1", 1)], data["hits"])
+        self.assertTrue(data["hits"][0]["needs_line"])
+        self.assertEqual(data["hits"][0]["dates"][0]["date"], "2026-11-14")
+
+    def test_repeated_date_footer_is_one_hint(self):
+        footer = "IDSE WS 26/27 - 03.11.2026"
+        pages = [["Week one body", footer], ["Week two body", footer],
+                 ["Week three body", footer], ["Week four body", footer]]
+        _, data = self.scan_document("footer.pdf", make_pdf_lines(pages), *SEMESTER)
+
+        self.assertEqual([(hit["id"], hit["needs_line"]) for hit in data["hits"]], [("p1-h1", False)])
 
 
 # --- vision and text pages --------------------------------------------------
@@ -437,6 +458,22 @@ class DateParsingTests(unittest.TestCase):
         self.assertEqual([d["time"] for d in found], ["09:00", "09:00"])
         self.assertEqual([d["date"] for d in found], ["2026-11-14", "2026-11-21"])
 
+    def test_deadline_gets_the_time_after_it(self):
+        found = self.dates("Lab session Mon 10:00, submit by 14.11.2026 23:59")
+
+        self.assertEqual([(d["date"], d["time"]) for d in found], [("2026-11-14", "23:59")])
+
+    def test_window_dates_get_their_own_times(self):
+        found = self.dates("14.11.2026 10:00 – 15.11.2026 23:59")
+
+        self.assertEqual([d["time"] for d in found], ["10:00", "23:59"])
+
+    def test_uhr_time_after_date(self):
+        self.assertEqual(self.dates("Abgabe 14.11.2026 bis 23 Uhr")[0]["time"], "23:00")
+
+    def test_time_before_date_still_used(self):
+        self.assertEqual(self.dates("23:59 Abgabe 14.11.2026")[0]["time"], "23:59")
+
     def test_urls_are_masked_so_dates_in_them_are_not_found(self):
         masked, urls = scan.mask_urls("see https://example.org/2026-11-14/notes.")
 
@@ -608,7 +645,7 @@ class OutputShapeTests(ScanTestCase):
         self.assertEqual(data["format"], "pdf")
         self.assertEqual(data["kind"], "document")
         self.assertEqual(list(data["pages"][0].keys()), ["page", "chars", "vision", "text"])
-        hit = data["hits"][0]
+        hit = data["hits"][1]  # hits[0] is the footer's first copy, which has no trigger
         self.assertEqual(list(hit.keys()),
                          ["id", "page", "line", "dates", "triggers", "headings", "needs_line"])
         self.assertEqual(list(hit["dates"][0].keys()),
@@ -633,7 +670,7 @@ class SummaryLineTests(ScanTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
         self.assertEqual(result.stdout.splitlines(), [
-            f"pages_total=3 vision_pages=2 vision_read=2 effort=null hits=1 hints=0 "
+            f"pages_total=3 vision_pages=2 vision_read=2 effort=null hits=1 hints=1 "
             f"no_text=false is_lecture_deck=true "
             f"source_date=null view={os.path.abspath(os.path.splitext(out)[0] + '.txt')} "
             f"file={os.path.abspath(out)}",
@@ -904,8 +941,9 @@ class ReviewRound3Tests(ScanTestCase):
         pages = [["Week one body", FOOTER], ["Week two body", FOOTER], ["Week three body", FOOTER]]
         _, data = self.scan_document("slides.pdf", make_pdf_lines(pages), *SEMESTER)
 
-        self.assertIn(FOOTER, data["boilerplate"])
-        self.assertEqual(data["hits"], [])
+        # "26/27" is stripped like a page fraction, so the key is the footer without it.
+        self.assertIn("IDSE WS - 03.11.2026", data["boilerplate"])
+        self.assertEqual([(h["id"], h["needs_line"]) for h in data["hits"]], [("p1-h1", False)])
 
     def test_iso_date_is_not_a_page_number(self):
         self.assertFalse(scan.is_page_number("2026-11-20"))
@@ -928,6 +966,14 @@ class ReviewRound3Tests(ScanTestCase):
                          ["2026-10-26", "2026-10-30"])
         self.assertEqual([d["date"] for d in scan.find_dates("14.-16. November 2026", SEM_DATES)],
                          ["2026-11-14", "2026-11-16"])
+
+    def test_semester_label_before_a_date_is_not_a_range(self):
+        self.assertEqual([d["date"] for d in scan.find_dates("IDSE WS 26/27 - 03.11.2026", SEM_DATES)],
+                         ["2026-11-03"])
+
+    def test_backwards_day_range_is_not_a_range(self):
+        self.assertEqual([d["date"] for d in scan.find_dates("Room 27 - 03.11.2026", SEM_DATES)],
+                         ["2026-11-03"])
 
     def test_may_and_mai_need_a_capital_letter(self):
         self.assertEqual(scan.find_dates("you may 3 times", SEM_DATES), [])
@@ -1031,7 +1077,7 @@ class PageTokenBoilerplateTests(ScanTestCase):
         _, data = self.scan_document("slides.pdf", make_pdf_lines(pages), *SEMESTER)
 
         self.assertTrue(any(key.startswith("IDSE WS") for key in data["boilerplate"]), data["boilerplate"])
-        self.assertEqual(data["hits"], [])
+        self.assertEqual([(h["id"], h["needs_line"]) for h in data["hits"]], [("p1-h1", False)])
 
     def test_abgabe_lines_with_different_dates_stay_separate(self):
         pages = [["Abgabe: 07.11.2026", "Filler body"],
@@ -1046,7 +1092,7 @@ class PageTokenBoilerplateTests(ScanTestCase):
 
     def test_page_tokens_are_removed_but_date_digits_are_not(self):
         strip = scan._strip_page_tokens
-        self.assertEqual(strip("IDSE WS 26/27 - 03.11.2026 - 7"), "IDSE WS 26/27 - 03.11.2026 -")
+        self.assertEqual(strip("IDSE WS 26/27 - 03.11.2026 - 7"), "IDSE WS - 03.11.2026 -")
         self.assertEqual(strip("Page 3 of 12 Abgabe 14.11.2026"), "Abgabe 14.11.2026")
         self.assertEqual(strip("Seite 4 Abgabe 14.11.2026"), "Abgabe 14.11.2026")
         self.assertEqual(strip("p. 5 Abgabe 14.11.2026"), "Abgabe 14.11.2026")
@@ -1313,7 +1359,8 @@ class AngleBracketFooterTests(ScanTestCase):
                  ["Body four", "Prof. Dr. Stefan Henkler 20.10.25 < 4 >"]]
         _, data = self.scan_document("behaviour.pdf", make_pdf_lines(pages), *SEMESTER)
 
-        self.assertEqual(data["hits"], [])
+        # The footer's first copy is a hit: the name and the date make a line that needs a reader decision.
+        self.assertEqual([(h["id"], h["needs_line"]) for h in data["hits"]], [("p1-h1", True)])
         self.assertTrue(any(key.startswith("Prof. Dr. Stefan Henkler") for key in data["boilerplate"]))
 
 

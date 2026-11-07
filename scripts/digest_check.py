@@ -7,7 +7,8 @@ Usage:
 
 The digest format is reference/reading.md section 3. The checks are section 4,
 and the digest.json shape is section 4.1. Stdlib only, plus the date and text
-helpers of scripts/scan.py (find_dates, normalise).
+helpers of scripts/scan.py (find_dates, normalise, is_task_line, estimate_effort).
+A Do candidate's effort is computed from its cited pages (section 4.1).
 
 Accountability. Only hits with needs_line true (a usable date) must have a hit
 line; other hit lines are optional. Only the vision pages in vision_read need a
@@ -54,7 +55,7 @@ import unicodedata
 SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
-from scan import find_dates, normalise  # noqa: E402  (date parser and boilerplate normalisation)
+from scan import estimate_effort, find_dates, is_task_line, normalise  # noqa: E402  (scan.py helpers)
 
 SUMMARY_MAX_WORDS = 60
 TITLE_MAX_CHARS = 60
@@ -617,6 +618,12 @@ class Checker:
             if target is not None and target not in self.candidates:
                 self.error(f"hit {hid} points to {target}, which is not a candidate", line_no)
 
+    def candidate_effort(self, first, last):
+        """The Do effort from the cited pages alone, with the scan.py rules."""
+        cited = [self.pages[page].get("text", "") for page in range(first, last + 1) if page in self.pages]
+        tasks = {normalise(line) for text in cited for line in text.split("\n") if is_task_line(line.strip())}
+        return estimate_effort(True, last - first + 1, len(tasks), "\n".join(cited))
+
     def build(self):
         """The digest.json document. Only called when there are no errors."""
         blank = sorted(
@@ -644,6 +651,7 @@ class Checker:
             hit_ids.sort(key=lambda hid: self.hit_order[hid])
             first, last = candidate["pages"]
             is_do_ticket = candidate["type"] == "deliverable" and str(candidate["title"]).startswith("Do ")
+            effort = self.candidate_effort(first, last) if is_do_ticket and self.effort is not None else None
             candidates.append({
                 "id": candidate["id"],
                 "type": candidate["type"],
@@ -654,7 +662,7 @@ class Checker:
                 "title": candidate["title"],
                 "about": candidate["about"],
                 "work": candidate["work"],
-                "effort": self.effort if is_do_ticket else None,
+                "effort": effort,
                 "hits": hit_ids,
             })
 

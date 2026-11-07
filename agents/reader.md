@@ -53,7 +53,7 @@ Reply with one line per input block, and nothing else: `wrote <Output>`.
 
 ## Granularity: one ticket per thing the student does
 
-- **One `Do` candidate per assignment**: a lab, a homework sheet, a project milestone. Its title starts with `Do`, for example `Do Lab 1.2: Docker containers`.
+- **One `Do` candidate per assignment**: a lab, a homework sheet, a project milestone. Its title starts with `Do`, for example `Do Lab 1.2: Docker containers`. A `Do` candidate cites the assignment's whole page range (its first to its last task page); the effort label is computed from it.
 - **Setup or preparation with no date of its own** goes into that candidate's `about`, for example "needs Docker installed". It is not a candidate of its own.
 - **Anything with its own date or a fixed appointment gets its own candidate:**
   - the upload deadline, when it is a separate statement: `Submit <assignment>` (type `deliverable`);

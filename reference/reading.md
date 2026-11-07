@@ -90,7 +90,7 @@ Only for documents with 3 or more pages. Two rules, both needing the line to rep
 
 Lines that are only digits, `#`, `/`, `-` and spaces (page numbers, with at least one digit) are always boilerplate, unless they contain an ISO date (`2026-11-20` is never a page number).
 
-Boilerplate lines are kept in the page `text` (quotes may still match them) but they are ignored for hits and for the character count.
+Boilerplate lines are kept in the page `text` (quotes may still match them) and are not counted as characters. They are ignored for hits, except the first copy of a boilerplate line with a usable date, which is a hit, so a deadline printed in every page header keeps one hit.
 
 ### 2.3 Vision rule
 
@@ -103,7 +103,7 @@ Boilerplate lines are kept in the page `text` (quotes may still match them) but 
 
 ### 2.4 Hits
 
-A **hit** is a non-boilerplate line that contains at least one date, trigger or heading. One line gives at most one hit. Hit ids are `p<page>-h<n>`, numbered from 1 per page in line order.
+A **hit** is a non-boilerplate line that contains at least one date, trigger or heading (or the first copy of a boilerplate line with a usable date, see 2.2). One line gives at most one hit. Hit ids are `p<page>-h<n>`, numbered from 1 per page in line order.
 
 `needs_line` is true when the hit has a usable date (a date whose `date` is not null) AND either a trigger, a heading, or at least three words besides the date and time tokens. Only those hits must get a `hit` line from the reader. The others are hints. So a lone footer such as `20.10.25` or `Mon 12.10.` is a hint, while a schedule row such as `12.10.2026 Lecture 1 Introduction to networks` needs a line.
 
@@ -122,7 +122,7 @@ A **hit** is a non-boilerplate line that contains at least one date, trigger or 
   - With `--semester-start/--semester-end`, a dotted date with a year (2 or 4 digits) is rejected when it lies outside start − 365 days to end + 365 days, so version numbers such as `2.2.61` are not dates. Month-name dates are not checked this way.
   - Two-digit years are `20yy`.
   - **Year inference** for a date without a year: with `--semester-start/--semester-end`, try the years of start and end; keep a year whose date lies between start − 30 days and end + 30 days. Exactly one year fits: use it, `year_inferred: true`. None or two: `date: null`, `ambiguous: true`. Without the range: `date: null`, `ambiguous: true`.
-  - **Time** on the same line: `23:59`, `9:00`, `14 Uhr`, `14:00 Uhr`, `2pm`, `2 pm`. The first time on the line is attached to every date on that line as `time: "HH:MM"`.
+  - **Time** on the same line: `23:59`, `9:00`, `14 Uhr`, `14:00 Uhr`, `2pm`, `2 pm`. Each date gets the first time on the line that starts at or after the end of that date, as `time: "HH:MM"`; when there is none, the line's first time.
 - **Triggers:** the regular expressions in `reference/triggers.json`, matched case-insensitively. Each match records its `group` (`prep`, `deliverable`, `acceptance`, `exam`, `admin`) and the matched text.
 - **Headings:** `(Lecture|Vorlesung|Lab|Praktikum|Labor|Homework|Hausaufgabe|Übungsblatt|Uebungsblatt|Exercise sheet|Assignment|Project|Projekt)\s*(\d{1,2})`, case-insensitive. Records `word` and `number`.
 - **URLs** (`https?://…`) are not hits. They are listed in `urls[]` for resource rollups.
@@ -313,7 +313,7 @@ Warnings (printed as `warning: …`, exit still 0):
       "title": "Submit Lab 1: solutions",
       "about": "Upload the solved tasks 1–3 as one PDF",
       "work": "individual",
-      "effort": "hours",
+      "effort": null,
       "hits": ["p4-h1"]
     },
     {
@@ -331,7 +331,7 @@ Warnings (printed as `warning: …`, exit still 0):
 
 - `source` is `<file> p.<a>` or `<file> p.<a>-<b>`.
 - `due` is `null` for `due none`. A date has `date`, `time` (or `null`), `year_inferred` and `seen` (`true` only for `due seen:`).
-- `effort` is the document's effort (`<1h`, `hours`, `days`, or null) at the top level. A candidate has `effort` only when its type is `deliverable` and its title starts with `Do `; a Submit ticket, or any other candidate, has `null`.
+- `effort` is the document's effort (`<1h`, `hours`, `days`, or null) at the top level. A candidate has `effort` only when its type is `deliverable` and its title starts with `Do `; that effort is computed from the candidate's own cited pages (`pages`, with the rules of 2.5), so it can differ from the document's, and it is `null` when the document's effort is `null`.
 - `work` is the candidate's work value. `title` and `about` are the cut texts. The old `action` field is gone.
 - `vision_read` lists the image pages that were read.
 - `facts` (intro mode): `{"field", "value", "pages": [a, a], "quote"}`.

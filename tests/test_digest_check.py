@@ -195,8 +195,40 @@ class DigestCheckTests(unittest.TestCase):
     def test_effort_is_set_only_on_a_do_deliverable(self):
         lines = self.with_c1(C1.replace("title: Submit Lab 1: solutions", "title: Do Lab 1: solutions"))
         self.assertEqual(self.run_check(make_scan(), lines).returncode, 0)
-        self.assertEqual(self.read_digest()["candidates"][0]["effort"], "hours")
+        # C1 cites p.4 alone, which has no task lines: its own effort, not the document's "hours".
+        self.assertEqual(self.read_digest()["candidates"][0]["effort"], "<1h")
         self.assertIsNone(self.read_digest()["candidates"][1]["effort"], "lab-prep gets no effort")
+
+    def long_scan(self, effort="hours"):
+        """A 14-page document; page 3 is the vision page. Page 1 holds the quote used by the Do tests."""
+        scan = make_scan(pages_total=14, effort=effort, text_pages=[1, 2, 4] + list(range(5, 15)))
+        scan["pages"] += [{"page": number, "chars": 60, "vision": False, "text": f"Filler text on page {number}"}
+                          for number in range(5, 15)]
+        return scan
+
+    def test_do_effort_uses_cited_pages(self):
+        scan = self.long_scan(effort="days")
+        set_page_text(scan, 2, "Normal forms: 1NF, 2NF, 3NF and BCNF.\nTask 1 solve a\nTask 2 solve bb")
+        scan["pages"][-1]["text"] = "Project report overview"  # long work in the document, not on p.2
+        lines = base_lines() + ['C3 | deliverable | p.2 | due none | "Normal forms: 1NF, 2NF, 3NF and BCNF." '
+                                "| title: Do Homework 3: normal forms | about: Decompose the schemas | work: individual"]
+        self.assertEqual(self.run_check(scan, lines).returncode, 0)
+        digest = self.read_digest()
+        self.assertEqual(digest["effort"], "days")
+        self.assertEqual(digest["candidates"][2]["effort"], "<1h")
+
+    def test_do_effort_over_long_range_is_days(self):
+        scan = self.long_scan()
+        scan["pages"][0]["text"] += "\n" + "\n".join(f"Task {n} solve {'x' * (n + 1)}" for n in range(30))
+        lines = base_lines() + ['C3 | deliverable | p.1-14 | due none | "Functional dependencies determine keys." '
+                                "| title: Do Homework 3: normalisation | about: Work through the tasks | work: individual"]
+        self.assertEqual(self.run_check(scan, lines).returncode, 0)
+        self.assertEqual(self.read_digest()["candidates"][2]["effort"], "days")
+
+    def test_no_document_effort_gives_no_candidate_effort(self):
+        lines = self.with_c1(C1.replace("title: Submit Lab 1: solutions", "title: Do Lab 1: solutions"))
+        self.assertEqual(self.run_check(make_scan(effort=None), lines).returncode, 0)
+        self.assertIsNone(self.read_digest()["candidates"][0]["effort"])
 
     def test_a_do_title_on_a_non_deliverable_gets_no_effort(self):
         lines = base_lines() + ['C3 | review | p.4 | due none | "Lab 4 session: 16.11.2026." '

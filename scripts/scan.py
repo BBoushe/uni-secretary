@@ -28,8 +28,9 @@ Choices made where the spec leaves room:
   a leap year), 31.02. is not a date at all.
 - Year inference tries the years of the semester start and end. The window is
   start - 30 days to end + 30 days.
-- The first time on a line (HH:MM, "14 Uhr", "2pm") is attached to every date on
-  that line. Times without a date are ignored.
+- A date takes the first time on its line (HH:MM, "14 Uhr", "2pm") that starts at or
+  after the end of the date; if there is none, the line's first time. Times without
+  a date are ignored.
 - Text inside URLs is masked before dates, triggers and headings are searched, so
   a URL alone never makes a hit. Trailing ".,;:)" is not part of a URL.
 - Title (from pdfinfo, or the first content line of page 1) is cut to 120
@@ -60,6 +61,9 @@ Choices made where the spec leaves room:
 - Boilerplate: a line with a date or a trigger is boilerplate only when its exact
   text repeats on at least half of the pages, after page-number tokens are removed
   (see _strip_page_tokens); other lines use the normalised rule.
+  The first copy of a boilerplate line with a usable date is still a hit (a deadline
+  in every page header); later copies are only boilerplate. Boilerplate characters
+  are never counted.
   An ISO date is never a page number. The page-1 fallback skips boilerplate lines.
 - lecture_no from a heading reads all lines of pages 1 and 2, boilerplate
   included, so a footer such as "IDSE Lecture 5" counts.
@@ -139,7 +143,7 @@ _NUM_YEAR_RE = re.compile(r"(?<![\dA-Za-z.])(?P<d>\d{1,2})\.(?P<m>\d{1,2})\.(?P<
 _NUM_NOYEAR_RE = re.compile(r"(?<![\dA-Za-z.])(?P<d>\d{1,2})\.(?P<m>\d{1,2})\.(?![\d.])")
 # Numeric ranges: 26.-30.10. and 26.-30.10.2026.
 _NUM_RANGE_RE = re.compile(
-    r"(?<![\dA-Za-z.])(?P<d1>\d{1,2})\.?\s*[-–/]\s*(?P<d2>\d{1,2})\.(?P<m>\d{1,2})\."
+    r"(?<![\dA-Za-z./])(?P<d1>\d{1,2})\.?\s*[-–/]\s*(?P<d2>\d{1,2})\.(?P<m>\d{1,2})\."
     r"(?:(?P<y>\d{4}|\d{2})(?!\d)(?!\.\d)|(?![\d.]))")
 # Month-name ranges: 14.-16. November, 14./15. November, 14.-16. November 2026
 _MONTH_RANGE_RE = re.compile(
@@ -306,6 +310,8 @@ def _date_spans(text):
         yield (m.start(), m.end(), m.group(0),
                [(int(m.group("d")), int(m.group("m")), int(m.group("y")))], False, False)
     for m in _NUM_RANGE_RE.finditer(text):
+        if int(m.group("d1")) >= int(m.group("d2")):
+            continue  # "26/27 - 03.11." is a label and a date, not a range
         year = _numeric_year(m.group("y")) if m.group("y") else None
         month = int(m.group("m"))
         yield (m.start(), m.end(), m.group(0),
@@ -318,6 +324,8 @@ def _date_spans(text):
         yield (m.start(), m.end(), m.group(0),
                [(int(m.group("d")), int(m.group("m")), None)], False, True)
     for m in _MONTH_RANGE_RE.finditer(text):
+        if int(m.group("d1")) >= int(m.group("d2")):
+            continue
         month, year = MONTHS[m.group("mon").lower()], _month_year(m.group("y"))
         yield (m.start(), m.end(), m.group(0),
                [(int(m.group("d1")), month, year), (int(m.group("d2")), month, year)], False, False)
@@ -331,8 +339,8 @@ def _date_spans(text):
                False, False)
 
 
-def first_time(text):
-    """The earliest time on the line as HH:MM, or None."""
+def _times(text):
+    """Every time on the line as (start, HH:MM), in position order."""
     found = []
     for m in _TIME_24_RE.finditer(text):
         found.append((m.start(), "%02d:%s" % (int(m.group("h")), m.group("min"))))
@@ -343,7 +351,13 @@ def first_time(text):
         if m.group("ap").lower() == "p":
             hour += 12
         found.append((m.start(), "%02d:00" % hour))
-    return min(found)[1] if found else None
+    return sorted(found)
+
+
+def first_time(text):
+    """The earliest time on the line as HH:MM, or None."""
+    found = _times(text)
+    return found[0][1] if found else None
 
 
 def _near_semester(year, month, day, semester):
@@ -369,7 +383,8 @@ def find_dates(text, semester=None):
     """Date records for one line. semester is (start, end) as datetime.date, or None."""
     if _LEADER_RE.search(text):
         return []
-    time = first_time(text)
+    times = _times(text)
+    fallback = times[0][1] if times else None
     context = None
     spans = []
     for start, end, raw, parts, dotted, numeric_noyear in _date_spans(text):
@@ -397,6 +412,7 @@ def find_dates(text, semester=None):
         if start < last_end:
             continue
         last_end = end
+        time = next((value for start_at, value in times if start_at >= end), fallback)
         for iso, inferred, ambiguous in results:
             dates.append({"text": raw, "date": iso, "time": time,
                           "year_inferred": inferred, "ambiguous": ambiguous})
@@ -583,12 +599,17 @@ def analyse(pages, repeated, semester):
                 continue
             if is_boilerplate(line, repeated):
                 key = boilerplate_key(line)
-                if key not in boilerplate:
+                first_copy = key not in boilerplate
+                if first_copy:
                     boilerplate.append(key)
-                continue
-            chars += len(re.sub(r"\s", "", line))
-            if is_task_line(line):
-                task_keys.add(normalise(line))
+                # A deadline repeated in every page header keeps one hit: its first copy.
+                if not first_copy or not any(date["date"] is not None
+                                             for date in find_dates(mask_urls(line)[0], semester)):
+                    continue
+            else:
+                chars += len(re.sub(r"\s", "", line))
+                if is_task_line(line):
+                    task_keys.add(normalise(line))
             masked, found_urls = mask_urls(line)
             for url in found_urls:
                 if (page_no, url) not in seen_urls:
