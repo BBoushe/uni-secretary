@@ -141,13 +141,14 @@ SLIDE_MARKER_RE = re.compile(r"<!-- Slide number: (\d+) -->")
 _ISO_RE = re.compile(r"(?<![\dA-Za-z])(?P<y>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})(?!\d)")
 _NUM_YEAR_RE = re.compile(r"(?<![\dA-Za-z.])(?P<d>\d{1,2})\.(?P<m>\d{1,2})\.(?P<y>\d{4}|\d{2})(?!\d)(?!\.\d)")
 _NUM_NOYEAR_RE = re.compile(r"(?<![\dA-Za-z.])(?P<d>\d{1,2})\.(?P<m>\d{1,2})\.(?![\d.])")
-# Numeric ranges: 26.-30.10. and 26.-30.10.2026.
+# Numeric ranges: 26.-30.10., 26-30.10.2026. The first day needs a dot or a dash right after it,
+# so "Lab 3 - 14.11." is a label and a date, not a range.
 _NUM_RANGE_RE = re.compile(
-    r"(?<![\dA-Za-z./])(?P<d1>\d{1,2})\.?\s*[-–/]\s*(?P<d2>\d{1,2})\.(?P<m>\d{1,2})\."
+    r"(?<![\dA-Za-z./])(?P<d1>\d{1,2})(?:\.\s*|(?=[-–/]))[-–/]\s*(?P<d2>\d{1,2})\.(?P<m>\d{1,2})\."
     r"(?:(?P<y>\d{4}|\d{2})(?!\d)(?!\.\d)|(?![\d.]))")
 # Month-name ranges: 14.-16. November, 14./15. November, 14.-16. November 2026
 _MONTH_RANGE_RE = re.compile(
-    r"(?<![\dA-Za-z])(?P<d1>\d{1,2})\.?\s*[-–/]\s*(?P<d2>\d{1,2})(?:st|nd|rd|th|\.)?\s+(?:of\s+)?"
+    r"(?<![\dA-Za-z])(?P<d1>\d{1,2})(?:\.\s*|(?=[-–/]))[-–/]\s*(?P<d2>\d{1,2})(?:st|nd|rd|th|\.)?\s+(?:of\s+)?"
     r"(?P<mon>" + _MONTH_ALT + r")\b\.?(?:,?\s+(?P<y>\d{4})(?!\d))?",
     re.IGNORECASE,
 )

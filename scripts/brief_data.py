@@ -6,7 +6,7 @@ Usage:
 
 The TSV has one line per open task:
     id<TAB>content<TAB>due<TAB>priority<TAB>labels<TAB>section
-due is empty, YYYY-MM-DD, YYYY-MM-DDTHH:MM[:SS][Z] or YYYY-MM-DD HH:MM (the time is
+due is empty, YYYY-MM-DD, YYYY-MM-DDTHH:MM[:SS[.fff]][Z|+HH:MM] or YYYY-MM-DD HH:MM (the time is
 shown as HH:MM). labels is comma-separated. A header line whose first column is "id" is skipped.
 
 Output: one "## <group> (n)" heading per non-empty group, then one line per item:
@@ -35,8 +35,8 @@ if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 from priority import priority_for  # noqa: E402  (the rule lives in priority.py)
 
-# shortcut: a Z time is shown as given, not converted to local time; convert if Todoist returns UTC for floating dues
-DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::\d{2})?Z?)?")
+# shortcut: a Z or +HH:MM time is shown as given, not converted to local time; convert if Todoist returns UTC for floating dues
+DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?")
 GROUPS = (
     ("Overdue", lambda days: days < 0),
     ("Today", lambda days: days == 0),

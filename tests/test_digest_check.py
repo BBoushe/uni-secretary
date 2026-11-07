@@ -217,6 +217,15 @@ class DigestCheckTests(unittest.TestCase):
         self.assertEqual(digest["effort"], "days")
         self.assertEqual(digest["candidates"][2]["effort"], "<1h")
 
+    def test_do_effort_skips_boilerplate_task_lines(self):
+        scan = self.long_scan(effort="hours")
+        scan["boilerplate"] = ["Aufgabe # - Docker"]
+        set_page_text(scan, 2, "Aufgabe 3 - Docker\nNormal forms: 1NF, 2NF, 3NF and BCNF.\nTask 1 solve a\nTask 2 solve bb\nTask 3 solve ccc")
+        lines = base_lines() + ['C3 | deliverable | p.2 | due none | "Normal forms: 1NF, 2NF, 3NF and BCNF." '
+                                "| title: Do Homework 3: normal forms | about: Decompose the schemas | work: individual"]
+        self.assertEqual(self.run_check(scan, lines).returncode, 0)
+        self.assertEqual(self.read_digest()["candidates"][2]["effort"], "<1h")
+
     def test_do_effort_over_long_range_is_days(self):
         scan = self.long_scan()
         scan["pages"][0]["text"] += "\n" + "\n".join(f"Task {n} solve {'x' * (n + 1)}" for n in range(30))

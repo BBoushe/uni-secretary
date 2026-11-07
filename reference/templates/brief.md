@@ -3,19 +3,13 @@
      each group's own "## <group> (n)" heading, its count and its items, and leaves out empty groups ("none" when
      nothing is left). Its "## Stale priorities (n): ..." line goes after Needs you. The log sections (Changed since
      last brief, Needs you) are one line per item and carry no counts.
-     Remove every comment line from the output. Log item line form:
-     - <title> · <due> [· <source>]
-     Write "none" under a heading with no items. Keep the headings and their order. -->
+     Remove every comment line from the output. Log item line form: - <what changed> · <title>
+     Write "none" under a log section with no items. Keep the sections in this order. -->
 
 # Brief: <Weekday DD.MM.YYYY>
 
-## Overdue (<n>)
-
-## Today (<n>)
-
-## Next 7 days (<n>)
-
-## Next 14 days (<n>)
+<!-- brief_data.py output, pasted as it is: its "## Overdue (n)", "## Today (n)", "## Next 7 days (n)" and
+     "## Next 14 days (n)" groups, only the non-empty ones, or "none". Add no heading of your own here. -->
 
 ## Changed since last brief
 

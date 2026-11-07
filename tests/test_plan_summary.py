@@ -339,6 +339,19 @@ class PlanSummaryTests(unittest.TestCase):
     def test_pending_plan_has_no_status_line(self):
         self.assertNotIn("Status:", self.run_brief_of(self.brief_run()))
 
+    def test_skipped_ops_do_not_start_a_status_line(self):
+        run = self.brief_run()
+        run["todoist_ops"][0]["status"] = "skipped"
+        self.assertNotIn("Status:", self.run_brief_of(run))
+
+    def test_sent_with_error_and_multiline_error_stay_on_one_line(self):
+        run = self.apply_run()
+        run["todoist_ops"][0].update(status="sent", error="result unclear: verify key on resume")
+        run["todoist_ops"][1]["error"] = "line one\nline two"
+        out = self.run_brief_of(run)
+        self.assertIn("+ Do Lab 1: Docker · 12.11 · p1 · sent: result unclear: verify key on resume\n", out)
+        self.assertIn("+ Submit Lab 1 · 14.11 23:59 · p1 · failed: line one line two\n", out)
+
     def test_brief_output_has_one_line_per_item(self):
         lines = self.run_brief_of(self.brief_run()).splitlines()
         self.assertEqual(lines[0], "Plan 2026-11-03T0900_s1_IDSE · phase awaiting_confirmation: 2 new, 1 updated, 1 priority changes, 1 past, 1 filtered, 3 files")

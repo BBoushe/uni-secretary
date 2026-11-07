@@ -971,6 +971,12 @@ class ReviewRound3Tests(ScanTestCase):
         self.assertEqual([d["date"] for d in scan.find_dates("IDSE WS 26/27 - 03.11.2026", SEM_DATES)],
                          ["2026-11-03"])
 
+    def test_numbered_label_before_a_date_is_not_a_range(self):
+        self.assertEqual([d["date"] for d in scan.find_dates("Lab 3 – 14.11.2026 23:59", SEM_DATES)],
+                         ["2026-11-14"])
+        self.assertEqual([d["date"] for d in scan.find_dates("Lab 1 - 14. November 2026", SEM_DATES)],
+                         ["2026-11-14"])
+
     def test_backwards_day_range_is_not_a_range(self):
         self.assertEqual([d["date"] for d in scan.find_dates("Room 27 - 03.11.2026", SEM_DATES)],
                          ["2026-11-03"])

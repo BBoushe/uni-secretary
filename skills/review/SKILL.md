@@ -23,7 +23,7 @@ The brief costs seconds to read: one line per item. The scripts do the sorting, 
    - empty: if the working directory is inside a semester folder, use that semester; otherwise use the semester whose `start <= today <= end`.
    - If no semester range contains today, stop and tell the user to run `/secretary:configure`.
 4. Read the semester config (`<semester>/secretary.yaml`) for the Todoist project name and the course and module sections.
-5. Read `${CLAUDE_PLUGIN_ROOT}/reference/templates/brief.md`. Use its headings and order exactly.
+5. Read `${CLAUDE_PLUGIN_ROOT}/reference/templates/brief.md`. Keep its sections in their order; the day groups are exactly what `brief_data.py` prints.
 6. If `<semester>/out/daily_briefs/` does not exist, stop and tell the user to run `/secretary:setup`.
 
 ## Step 1: Collect (read-only)

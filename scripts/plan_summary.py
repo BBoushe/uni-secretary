@@ -153,19 +153,20 @@ def label_value(labels, prefix):
 
 
 def status_text(op):
-    """'done', 'sent' or 'failed: <error>' for the end of a line; '' while pending."""
+    """'done', 'sent', '<status>: <error>' for the end of a line; '' while pending or skipped."""
     status = op.get("status")
-    if status in (None, "pending"):
+    if status in (None, "pending", "skipped"):
         return ""
-    if status == "failed" and op.get("error"):
-        return f"failed: {op['error']}"
+    if status in ("failed", "sent") and op.get("error"):
+        return f"{status}: {' '.join(str(op['error']).split())}"
     return str(status)
 
 
 def status_line(run):
     """'Status: done a · failed b · sent c · pending d' once a todoist op has left pending.
-    Skip ops are never applied, so they are not counted."""
-    statuses = [str(op.get("status") or "pending") for op in run["todoist_ops"] if op.get("op") != "skip"]
+    Skip ops and skipped ops are never applied, so they are not counted."""
+    statuses = [str(op.get("status") or "pending") for op in run["todoist_ops"]
+                if op.get("op") != "skip" and op.get("status") != "skipped"]
     if all(status == "pending" for status in statuses):
         return None
     return "Status: " + " · ".join(f"{name} {statuses.count(name)}" for name in ("done", "failed", "sent", "pending"))

@@ -620,7 +620,7 @@ class Checker:
 
     def candidate_effort(self, first, last):
         """The Do effort from the cited pages alone, with the scan.py rules."""
-        cited = [self.pages[page].get("text", "") for page in range(first, last + 1) if page in self.pages]
+        cited = [self.body_text(page) for page in range(first, last + 1) if page in self.pages]
         tasks = {normalise(line) for text in cited for line in text.split("\n") if is_task_line(line.strip())}
         return estimate_effort(True, last - first + 1, len(tasks), "\n".join(cited))
 

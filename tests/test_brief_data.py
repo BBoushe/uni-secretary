@@ -100,6 +100,15 @@ class BriefDataTests(unittest.TestCase):
         self.assertIn("- Space form · 14.11 23:59 · IDSE · p1\n", out)
         self.assertIn("- Z form · 14.11 23:59 · IDSE · p1\n", out)
 
+    def test_due_with_fraction_and_offset_forms(self):
+        rows = [
+            ("f", "Fraction form", "2026-11-14T23:59:00.000000Z", "p1", "", "IDSE"),
+            ("o", "Offset form", "2026-11-14T23:59:00+01:00", "p1", "", "IDSE"),
+        ]
+        out = self.brief(rows, today="2026-11-07")
+        self.assertIn("- Fraction form · 14.11 23:59 · IDSE · p1\n", out)
+        self.assertIn("- Offset form · 14.11 23:59 · IDSE · p1\n", out)
+
     def test_bad_due_form_still_exits_2(self):
         path = self.write_tsv([("a", "x", "14.11.2026", "p1", "", "IDSE")])
         result = subprocess.run([sys.executable, SCRIPT, "--today", TODAY, "--file", path],

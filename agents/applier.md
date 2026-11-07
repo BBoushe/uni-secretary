@@ -35,6 +35,10 @@ If any is missing, stop and say so. Read only the run file. Never open input doc
 - One create op done: `... --key <KEY> --status done --todoist-id <ID>` (`--todoist-id` takes exactly one `--key`)
 - Update or reopen ops done: `... --key <KEY> --key <KEY> --status done`
 - Failed: `... --key <KEY> --status failed --error "<message>"`
+- Still sent, with a reason (result unclear, call error): `... --key <KEY> [--key <KEY> ...] --status sent --error "<reason>"`
+- Back to pending (resume, no match found): `... --key <KEY> --status pending`
+
+`...` stands for `python3 <plugin root>/scripts/run_status.py --run-file <run file>`; always write it out in full.
 
 The script exits 2 and writes nothing when it refuses a change (for example an unknown or ambiguous key). Stop applying and report its message.
 
@@ -96,5 +100,5 @@ The script exits 2 and writes nothing when it refuses a change (for example an u
 
 ## Errors
 
-- A failed tool call for a whole chunk: the outcome is unknown, because the call may have partly succeeded. Leave every op in the chunk as `sent` and record `call error: <message>` on each with one `run_status.py --status sent --error "call error: <message>"` call. Stop applying further chunks. The next resume verifies these ops by key before any retry.
+- A failed tool call for a whole chunk: the outcome is unknown, because the call may have partly succeeded. Leave every op in the chunk as `sent` and record `call error: <message>` on each with one call: `python3 <plugin root>/scripts/run_status.py --run-file <run file> --key <KEY> --key <KEY> --status sent --error "call error: <message>"`. Stop applying further chunks. The next resume verifies these ops by key before any retry.
 - Never put secrets, tokens or full task dumps into the run file or the summary.
