@@ -223,6 +223,30 @@ class RenderScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.load(path)["todoist_ops"][0]["about"], "Hand-written about")
 
+    def test_derived_about_is_rebuilt_when_the_readme_gains_a_value(self):
+        # intro: the Submission answer arrives after the first render
+        path = self.write_run([dict(SUBMIT_OP)])
+        self.assertEqual(self.run_script(path).returncode, 0)
+        self.assertEqual(self.load(path)["todoist_ops"][0]["about"], "Upload Lab 1")
+        result = self.run_script(path, "--readme", f"DS1={self.write_readme(README_RULES)}")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        op = self.load(path)["todoist_ops"][0]
+        self.assertEqual(op["about"], "Upload Lab 1: one PDF per group on ILIAS; late: no late uploads")
+        self.assertTrue(op["description"].startswith(op["about"] + "\n"))
+
+    def test_derived_about_is_kept_without_a_readme(self):
+        about = "Upload Lab 1: one PDF per group on ILIAS; late: no late uploads"
+        path = self.write_run([dict(SUBMIT_OP, about=about)])
+        self.assertEqual(self.run_script(path).returncode, 0)
+        self.assertEqual(self.load(path)["todoist_ops"][0]["about"], about)
+
+    def test_reader_written_upload_about_is_untouched(self):
+        about = "Upload the report as one PDF"
+        path = self.write_run([dict(SUBMIT_OP, about=about)])
+        result = self.run_script(path, "--readme", f"DS1={self.write_readme(README_RULES)}")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.load(path)["todoist_ops"][0]["about"], about)
+
     def test_long_submit_about_is_cut_to_160(self):
         readme = self.write_readme("## Recurring rules\n\n- **Submission:** " + "x" * 200 + "\n")
         path = self.write_run([dict(SUBMIT_OP)])

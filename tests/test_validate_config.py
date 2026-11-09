@@ -1008,8 +1008,18 @@ class RunDigestRenderIntroTests(unittest.TestCase):
 
     def test_digest_file_that_does_not_exist(self):
         run = self.example_run()
+        run["phase"] = "awaiting_confirmation"
         run["inputs"][0]["digest"] = os.path.join(self.tmp, "missing-digest.json")
         self.assert_run_error(run, ["inputs[0].digest:", "digest for input 'IDSE_L05.pdf' does not exist"])
+
+    def test_missing_digest_is_accepted_once_the_plan_is_approved(self):
+        # Digests live in a temp folder, so a resumed or closed run may have lost them.
+        for phase in ("applying", "logging", "filing", "closed"):
+            run = self.example_run()
+            run["phase"] = phase
+            run["inputs"][0]["digest"] = os.path.join(self.tmp, "missing-digest.json")
+            result = self.run_validate(run)
+            self.assertNotIn("does not exist", result.stdout, phase)
 
     def test_digest_file_that_does_not_parse(self):
         path = os.path.join(self.tmp, "broken.json")

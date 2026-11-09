@@ -14,6 +14,9 @@ with "Submit ") gets its about first: "Upload <assignment>", then the Submission
 and Late policy values of its section's README when --readme SECTION=PATH gives
 that README (repeat it for each unit section in the run). The about is cut to
 160 characters. It is stored in the run file, so render(op) still matches it.
+A stored about of that derived form is rebuilt on a later run that gives the
+README, so a Submission or Late policy value added since then reaches the ticket.
+Any other about is left as it is.
 
 render(op) is the pure function: it returns the text for one op. It raises
 ValueError when a create op without parent_key has no about or no created_on.
@@ -117,6 +120,14 @@ def derived_about(op, readme=None):
     return about if len(about) <= ABOUT_LIMIT else about[:ABOUT_LIMIT - 1] + "…"
 
 
+def is_derived(op):
+    """True when the op's about is one derived_about built: 'Upload <assignment>' alone, or
+    followed by the Submission (': ') or Late policy ('; late: ') part."""
+    base = f"Upload {clean(op['content'][len('Submit '):])}"
+    about = str(op.get("about", ""))
+    return about == base or about.startswith((base + ": ", base + "; late: "))
+
+
 def readme_spec(value):
     """'SECTION=PATH' becomes (SECTION, text of the README at PATH)."""
     section, sep, path = value.partition("=")
@@ -164,8 +175,11 @@ def main(argv=None):
     for index, op in enumerate(todoist_ops if isinstance(todoist_ops, list) else []):
         if not isinstance(op, dict) or op.get("op") != "create":
             continue
-        if not op.get("parent_key") and not op.get("about") and str(op.get("content", "")).startswith("Submit "):
-            op["about"] = derived_about(op, readmes.get(op.get("section")))
+        if not op.get("parent_key") and str(op.get("content", "")).startswith("Submit "):
+            readme = readmes.get(op.get("section"))
+            # A derived about is rebuilt when a README is given, so a later README answer reaches it.
+            if not op.get("about") or (readme is not None and is_derived(op)):
+                op["about"] = derived_about(op, readme)
         try:
             text = render(op)
         except (KeyError, ValueError) as exc:

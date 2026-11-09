@@ -47,10 +47,25 @@ class DatesTests(unittest.TestCase):
 
     def test_run_id_format_and_today(self):
         out = self.ok("run-id", "--unit", "IDSE", "--semester", "s1_w2026").strip()
-        match = re.fullmatch(r"run_id=(\d{4}-\d{2}-\d{2})T(\d{4})_s1_w2026_IDSE today=(\d{4}-\d{2}-\d{2})", out)
+        match = re.fullmatch(
+            r"run_id=(\d{4}-\d{2}-\d{2})T(\d{4})_s1_w2026_IDSE today=(\d{4}-\d{2}-\d{2}) work=(.+)", out)
         self.assertIsNotNone(match, out)
         self.assertEqual(match.group(1), match.group(3))
         self.assertEqual(match.group(3), datetime.datetime.now().date().isoformat())
+        # work is the absolute temp folder of the run, ending in secretary/<run_id>.
+        run_id = f"{match.group(1)}T{match.group(2)}_s1_w2026_IDSE"
+        self.assertTrue(os.path.isabs(match.group(4)), out)
+        self.assertTrue(match.group(4).endswith(os.path.join("secretary", run_id)), out)
+
+    def test_work_of_an_existing_run_id_matches_run_id(self):
+        out = self.ok("run-id", "--unit", "IDSE", "--semester", "s1_w2026").strip()
+        run_id = re.search(r"run_id=(\S+)", out).group(1)
+        work = out.split(" work=", 1)[1]
+        self.assertEqual(self.ok("work", "--run-id", run_id).strip(), f"work={work}")
+
+    def test_work_refuses_a_run_id_that_is_not_one(self):
+        for bad in ("../../etc", "2026-11-09T2103_s1/../x", ""):
+            self.assertIn("--run-id", self.usage("work", "--run-id", bad))
 
     def test_run_id_with_global_scope(self):
         out = self.ok("run-id", "--unit", "global", "--semester", "global")

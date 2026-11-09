@@ -3,13 +3,16 @@
 
 Usage:
     python3 scripts/dates.py run-id --unit <CODE|global> --semester <id|global>
+    python3 scripts/dates.py work --run-id <run_id>
     python3 scripts/dates.py week --start YYYY-MM-DD --date YYYY-MM-DD
     python3 scripts/dates.py windows --since YYYY-MM-DD [--until YYYY-MM-DD]
     python3 scripts/dates.py past-due --today YYYY-MM-DD --file <tsv: key<TAB>due>
     python3 scripts/dates.py offset --date YYYY-MM-DD --days N [--today YYYY-MM-DD]
 
 Output (key=value on one line, except past-due):
-    run-id     run_id=YYYY-MM-DDTHHMM_<semester>_<unit> today=YYYY-MM-DD   (local time)
+    run-id     run_id=YYYY-MM-DDTHHMM_<semester>_<unit> today=YYYY-MM-DD work=<temp dir>/secretary/<run_id>   (local time; the folder is not created)
+    work       work=<temp dir>/secretary/<run_id>, the same folder run-id printed for
+               that run. For a resumed run, whose run id comes from the run file.
     week       week=<N> sunday=YYYY-MM-DD
                N = floor((date - start) / 7) + 1; sunday is the Sunday on or after date.
     windows    one "since=YYYY-MM-DD until=YYYY-MM-DD" line per window, consecutive,
@@ -28,7 +31,9 @@ Exit codes: 0 ok, 2 usage error (bad date, bad arguments, unreadable file).
 import argparse
 import datetime
 import os
+import re
 import sys
+import tempfile
 
 SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPTS_DIR not in sys.path:
@@ -49,6 +54,9 @@ def parse_day(value, what):
         raise UsageError(str(exc))
 
 
+RUN_ID_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{4}_[A-Za-z0-9_&-]+")
+
+
 def today_local():
     return datetime.datetime.now().date()
 
@@ -58,7 +66,20 @@ def cmd_run_id(args):
         if not value or any(ch.isspace() for ch in value):
             raise UsageError(f"{name} must be a non-empty word without spaces")
     now = datetime.datetime.now()
-    return f"run_id={now.strftime('%Y-%m-%dT%H%M')}_{args.semester}_{args.unit} today={now.date().isoformat()}"
+    run_id = f"{now.strftime('%Y-%m-%dT%H%M')}_{args.semester}_{args.unit}"
+    return f"run_id={run_id} today={now.date().isoformat()} work={work_dir(run_id)}"
+
+
+def work_dir(run_id):
+    # The model cannot expand $TMPDIR in a Write path or an agent prompt, so print the folder.
+    return os.path.join(os.path.realpath(tempfile.gettempdir()), "secretary", run_id)
+
+
+def cmd_work(args):
+    # The run id becomes a folder name, so it must be one path component.
+    if not RUN_ID_RE.fullmatch(args.run_id):
+        raise UsageError("--run-id must look like YYYY-MM-DDTHHMM_<semester>_<unit>")
+    return f"work={work_dir(args.run_id)}"
 
 
 def cmd_week(args):
@@ -130,6 +151,9 @@ def build_parser():
     run_id.add_argument("--unit", required=True, help="unit code, or global")
     run_id.add_argument("--semester", required=True, help="semester id, or global")
 
+    work = sub.add_parser("work", help="temp folder of an existing run")
+    work.add_argument("--run-id", required=True, help="the run id, as in the run file")
+
     week = sub.add_parser("week", help="semester week of a date")
     week.add_argument("--start", required=True, help="semester start, YYYY-MM-DD")
     week.add_argument("--date", required=True, help="the date, YYYY-MM-DD")
@@ -151,7 +175,7 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    handlers = {"run-id": cmd_run_id, "week": cmd_week, "windows": cmd_windows,
+    handlers = {"run-id": cmd_run_id, "work": cmd_work, "week": cmd_week, "windows": cmd_windows,
                 "offset": cmd_offset, "past-due": cmd_past_due}
     try:
         output = handlers[args.command](args)

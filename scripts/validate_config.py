@@ -374,8 +374,12 @@ def check_run_pages(document):
 
 def check_run_digests(document):
     """An input with a digest: the file exists and parses, and its page counts and
-    skipped_reason equal the input's (digest_check.py computes them, the run copies them)."""
+    skipped_reason equal the input's (digest_check.py computes them, the run copies them).
+
+    Digests live in a temp folder. Once the plan is approved a missing digest is accepted,
+    so a resumed or closed run still validates after the temp folder is cleared."""
     problems = []
+    planning = document.get("phase") in ("planning", "awaiting_confirmation")
     for index, item in enumerate(document.get("inputs") or []):
         if not isinstance(item, dict) or "digest" not in item:
             continue
@@ -383,7 +387,8 @@ def check_run_digests(document):
         location = f"inputs[{index}].digest"
         path = item["digest"]
         if not isinstance(path, str) or not os.path.isfile(path):
-            problems.append((location, f"digest for input '{name}' does not exist: {path}"))
+            if planning or not isinstance(path, str):
+                problems.append((location, f"digest for input '{name}' does not exist: {path}"))
             continue
         try:
             with open(path, encoding="utf-8") as handle:
