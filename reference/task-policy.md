@@ -138,7 +138,7 @@ Title = `<Verb> <Thing>: <short topic>`, at most 60 characters. Example: `Do Lab
 **Rules:**
 
 - The key names the **assignment as the unit names it**, never the source file. "Homework 3" on a slide, in an ILIAS post and in an email is `IDSE-HW-03` in all three.
-- One key identifies one ticket. Two sources that describe the same ticket must produce the same key, and in-batch dedup merges them (pipeline phase 2, step 8).
+- One key identifies one ticket. Two sources that describe the same ticket must produce the same key, and in-batch dedup merges them (pipeline phase 2 **In-batch dedup**).
 - Do not guess a number. If two sources number the same item differently, or a number is missing, use a slug and add `needs-check`, or ask the user.
 - One schedule event is one key, even when it has group options (`group_options`). No group letter goes into a key.
 - Keys are case-sensitive in the grammar. The code keeps its config spelling; the TYPE is upper case; slugs are lower case.
@@ -220,7 +220,7 @@ Every other `about` comes from the reader (`agents/reader.md`) or, for lecture r
 - Title: `📚 <CODE> resources wk <N>` (N without padding, as in `📚 IDSE resources wk 5`).
 - Key: `<CODE>-RES-W<nn>`. Label: `resource`. Section: the unit's section.
 - About: `Go through this week's resources.` (fixed).
-- Due: the `sunday` that `dates.py week` prints (pipeline phase 2, step 6). It keeps the rollup visible in the daily view.
+- Due: the `sunday` that `dates.py week` prints (pipeline phase 2 **Resources**). It keeps the rollup visible in the daily view.
 - Description: the same layout as above, with all contributing sources on the `source:` line.
 
 **Sub-tasks (checklist).** Each resource is one Todoist sub-task of the rollup (`parent_key` in the run file). The applier creates the rollup first and then its sub-tasks under its `todoist_id`.

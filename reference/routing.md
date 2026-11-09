@@ -52,7 +52,7 @@ The mode is `filing.mode` in the semester config. The pipeline applies it in pha
 | Mode | Plan shows | During a run | Later |
 |------|-----------|--------------|-------|
 | `off` | File operations as `pending` | Nothing moves | `/secretary:file` executes the pending operations |
-| `confirm` | Every proposed move | Executed only after the user approves the plan (phase 6) | Leftovers via `/secretary:file` |
+| `confirm` | The number of moves; each move with `plan_summary.py --details` | Executed only after the user approves the plan (phase 6) | Leftovers via `/secretary:file` |
 | `auto` | Moves that have explicit signals, and every message and screenshot | Executed after apply and log (phase 9) | Anything without a signal is `leave` (unfiled) |
 
 Messages and screenshots are moved to `random_notes` under `auto` and `confirm`, and stay `pending` under `off`. Their content survives as the `source` of the tasks and in the log.

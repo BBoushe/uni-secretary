@@ -1,7 +1,8 @@
 <!-- Run log template (pipeline phase 8). Replace every <...>. mode is onboard, process or intro.
      Write "none" for an empty section; keep all sections. The log keeps the full lists: the plan shows one line per item.
      Global scope: the full log goes to Courses/out/, semester copies to <semester>/out/ with only their own rows,
-     and every copy keeps the same run_id. -->
+     and every copy keeps the same run_id.
+     The date and time in the heading are the start of the run_id (YYYY-MM-DDTHHMM), written as YYYY-MM-DD HH:MM. -->
 
 # <YYYY-MM-DD HH:MM> — <mode> run (run_id: <run_id>)
 
@@ -63,4 +64,4 @@ Unit(s): <CODE>[, <CODE>]  <!-- a unit is a leaf course or a module, e.g. IDSE o
 <!-- Appended only after phase 9 ran (files moved). -->
 ## Files result
 
-<moved N · random_notes N · failed N>
+<the last line move_files.py printed: moved=N random_notes=N failed=N blocked=N>

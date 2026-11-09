@@ -9,7 +9,7 @@ Usage:
     python3 scripts/schedule_lookup.py match --schedule F --ids A,B --date YYYY-MM-DD [--lecture-no N]
     python3 scripts/schedule_lookup.py review-due --schedule F --ids A,B --after YYYY-MM-DD --today YYYY-MM-DD
 
-Rules (reference/pipeline.md phase 2 step 9; reference/task-policy.md sections 2 and 3):
+Rules (reference/pipeline.md phase 2, Relative dates; reference/task-policy.md sections 2 and 3):
 
 ids     --schedule-ids wins when given. Otherwise the courses whose code equals the
         MOD code of the folder (MOD1-05_SaTS1 gives MOD1-05). For a module, also the
@@ -117,7 +117,7 @@ def mod_code(course_folder):
 
 
 def unit_ids(schedule, course_folder, module_code, explicit):
-    """Schedule course ids of a unit (pipeline phase 2, step 9)."""
+    """Schedule course ids of a unit (pipeline phase 2, Relative dates)."""
     if explicit:
         return explicit
     code = mod_code(course_folder)
@@ -152,7 +152,7 @@ def in_period(day, period):
 
 
 def dropped_by_period(event, periods):
-    """True when the period rules of step 9 remove this event."""
+    """True when the period rules of the Relative dates step remove this event."""
     day = event["_day"]
     for period in periods:
         if not in_period(day, period):

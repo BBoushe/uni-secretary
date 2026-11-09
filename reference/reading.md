@@ -11,7 +11,7 @@ input ──to_text.sh──▶ converted text    (full text, always; <name>.pdf
       ──digest_check.py▶ digest.json     validated, page counts and dates computed      (script)
 ```
 
-Everything is written to `${TMPDIR:-/tmp}/secretary/<run_id>/<file name>/`, never into `in/`. `<file name>` is the input's full file name, extension included (`IDSE_L05.pdf/`), so `a.pdf` and `a.pptx` never share a folder.
+Everything is written to `<work>/<file name>/` (`<work>` is the run's temp folder, printed by `dates.py run-id`), never into `in/`. `<file name>` is the input's full file name, extension included (`IDSE_L05.pdf/`), so `a.pdf` and `a.pptx` never share a folder.
 
 The orchestrator reads the scan's summary line and `digest.json`. It never reads raw pages, the converted text, `scan.json` or `scan.txt`.
 

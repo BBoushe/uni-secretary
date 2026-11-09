@@ -2,6 +2,13 @@
 
 This is the shared pipeline for `onboard`, `process` and `intro`. `intro` is driven by `skills/intro/SKILL.md`; its differences are in the mode table at the end. `review` and `file` read only the parts they name. Follow the phases in order. **STOP** means: end your turn, show the user what you need, and continue only after the user answers.
 
+What the orchestrator reads, and when:
+
+- This file, in full, before phase 0: Tools, Conventions, all phases and the Mode differences table at the end.
+- `task-policy.md`, in full, before phase 2.
+- `routing.md`: before phase 2, section 4 in global scope and section 2.1 in `process` (phase 2 **Semester** and **Unit** use them); before phase 4, sections 1 and 2. `intro` skips phase 4; the only part of `routing.md` it uses is section 2.2 (the kind of an input), which phase 1 **Kind** already states.
+- `reading.md`: not read. It is the contract for the scripts and the reader agent. Phase 1 repeats what the orchestrator needs: the formats come from `scan.py --formats`, and the scan summary line, the batch output and the retry rule are written out there. The `reading.md` sections that phase 1 names are the source of those lines, not extra rules.
+
 Every output is short: one line per ticket in the plan, and details only when the user asks (`plan_summary.py --details`).
 
 ## Tools
@@ -26,8 +33,9 @@ Phases 0 to 6 never write to Todoist. Only the applier writes, in phase 7.
 - `<S>` = a semester folder, for example `<C>/s1_w2026`.
 - `<scope>` = `<S>` in semester scope, `<C>` in global scope. The inbox is `<scope>/in/`; the logs go to `<scope>/out/`.
 - A **unit** is a leaf course or a module. `<unit path>` is the folder of the unit: `<S>/<course-folder>` for a leaf, `<S>/<course-folder>/<module-folder>` for a module.
-- Dates in files are ISO `YYYY-MM-DD`. Times are `HH:MM`, 24-hour. `<today>` is the run date. The run id and `<today>` come from `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dates.py run-id --unit <unit code or global> --semester <semester>`, which prints `run_id=… today=…`. Never type a run id, a time or the run date by hand.
-- Write only inside `<C>`. Never touch `finished/` folders, `Archive/` or `Resources/`.
+- Dates in files are ISO `YYYY-MM-DD`. Times are `HH:MM`, 24-hour. `<today>` is the run date.
+- `<run_id>`, `<today>` and `<work>` come from one call of `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dates.py run-id --unit <unit code or global> --semester <semester>`, which prints `run_id=… today=… work=…`. Copy the three values from that output; the model never composes them. `<work>` is the absolute path of the run's temp folder, printed as `work=` (the script does not create it). Use it literally in every later command, file path and agent prompt. On a resumed run, keep the `run_id` of the run file and get its folder with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dates.py work --run-id <run_id>`, which prints `work=…`.
+- Write only inside `<C>` and the run's temp folder `<work>`. Never touch `finished/` folders, `Archive/` or `Resources/`.
 - Validate the run file after every write that changes its structure.
 
 ## Phase 0: Resolve root, scope, unit, config and lock
@@ -40,17 +48,17 @@ Phases 0 to 6 never write to Todoist. Only the applier writes, in phase 7.
      - A container matches: list its modules with their codes and folders, then STOP and ask which one to onboard. Never onboard a container as a whole.
    - `intro <unit-code>`: resolved exactly as `onboard`.
    - `process`: a semester id (for example `s1_w2026`) gives semester scope; `global` gives global scope. (`review` has its own scope rule in its skill file.)
-   - No argument (`process`): if the working directory is inside `<C>/<semester>/`, use semester scope; if it is `<C>` itself, use global scope; otherwise STOP and ask which semester to use.
+   - No argument (`process`): if the working directory is inside `<C>/<semester>/`, use semester scope; if it is `<C>` itself or `<C>/in/`, use global scope; otherwise STOP and ask which semester to use.
 3. **Load the configuration explicitly**, in this order:
    1. Read `<C>/secretary.yaml`. If it is missing, STOP and tell the user to run `/secretary:setup`.
    2. Validate it: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/validate_config.py --kind global <C>/secretary.yaml`. If it fails, STOP and show the message.
-   3. Read and validate `<S>/secretary.yaml` for semester scope. In global scope, read and validate the semester file of every semester listed in the global config.
+   3. Read `<S>/secretary.yaml` for semester scope; in global scope, read the semester file of every semester listed in the global config. Validate each: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/validate_config.py --kind semester <S>/secretary.yaml`. If it fails, STOP and show the message.
    4. Read the `README.md` of the unit (`<unit path>/README.md`) for `onboard`, or of every unit in scope for `process`. Then load the schedule of each semester in scope: take the `schedule` field of `<S>/secretary.yaml` (a path relative to `<S>`) and read that JSON file. If the field is missing or the file does not exist, STOP and ask for the path. Never guess another file.
       - **README gate** (for each unit read): `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/readme_check.py <unit path>/README.md`. Its first line is `state: missing|template|partial|complete`. Exit 0 means `complete`. Fields the user has not answered are `unknown`; `unknown` is accepted and does not fail the gate. Exit 2 means the file does not exist; an empty file is also `missing`, with exit 1. Exit 1 means any other incomplete state.
         - `onboard`: exit 1 or 2 → STOP. Show the `missing:` lines, or say that there is no README, and tell the user to run `/secretary:intro <UNIT>` first. Create nothing. A README written before `Group work` and `Submission` existed reports them missing here; `intro` then asks only for the missing fields.
         - `process`: exit 1 or 2 → continue. For each such unit, keep one question for phase 5, step 7: id `readme-<CODE>`, text "README of <CODE> is incomplete (state: <state>). Run /secretary:intro <CODE> to fix.", options `["ok"]`.
         - `intro`: the gate is skipped (intro writes the README).
-   5. Note the effective values: `output_language`, `default_detail_level`, the unit's effective detail level (step 3.5 below), `filing.mode`, the Todoist project name and section of the unit, and `routing_overrides`. In v0.1, `routing_overrides` must be `{}`. Any content is ignored; record `routing_overrides ignored (v0.1)` in the log.
+   5. **Effective values.** Note `output_language`, `default_detail_level`, the unit's effective detail level (the **Effective detail level** rule below), `filing.mode`, the Todoist project name and section of the unit, and `routing_overrides`. In v0.1, `routing_overrides` must be `{}`. Any content is ignored; record `routing_overrides ignored (v0.1)` in the log.
    - **Effective detail level** (the first value that is not `inherit` wins): a leaf course takes its own `detail_level`; a module takes its own, then its container's `detail_level`; then `default_detail_level` of the global config.
 4. **Lock check.** If `<scope>/in/.secretary-run.json` exists, STOP. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plan_summary.py <scope>/in/.secretary-run.json` and show its output, which names the run and its phase. Then offer:
    - **Resume**: continue at the recorded phase (map below).
@@ -67,15 +75,16 @@ Phases 0 to 6 never write to Todoist. Only the applier writes, in phase 7.
 1. **Inventory** the top level of `<scope>/in/`. Skip names that start with `.`, and skip folders.
    - Supported: exactly the list that `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/scan.py --formats` prints (`reading.md` section 1). Use no other list.
    - Anything else is listed as unsupported and raised as a question in phase 6. It is not an input.
-2. **Record `size_bytes`** for each input (the file size in bytes).
+   - `onboard` only: a file whose name carries the `code` or the folder name of another unit (a leaf course or a module) of the semester config as a separate word is not an input of this run, unless its name also carries the onboarded unit's. A separate word is bounded by the start or end of the name, or by `_`, `-`, `.` or a space; match case-insensitively. Such files stay in `in/`. Keep the list of their names for phase 6 and phase 10.
+2. **Size.** Record `size_bytes` for each input with one call, `wc -c <file> [<file> …]` (quote paths that contain spaces). The first number on each line is the size in bytes; ignore the `total` line.
 3. **Awaiting-filing check.** For each input, look in `<scope>/out/*.run.json` for a closed run that has an `inputs` entry with the same `file` **and** `size_bytes`, and a `file_ops` entry for that `file` with `status: pending`. The run must have no `failed` todoist op.
    - If it matches, do **not** extract or interpret the file. Add it to the run's `awaiting_filing` list (phase 5) with its `file`, `size_bytes` and `reason` (the run it belongs to). Its file op stays in that run, so `/secretary:file` executes it. Create no file op for it in this run.
    - A file whose earlier run had a `failed` todoist op is reprocessed normally.
 4. **Kind** of each remaining input, by extension (`routing.md` section 2.2): `.md`, `.txt`, `.eml` are `message`; `.pdf`, `.pptx`, `.docx` are `document`; `.png`, `.jpg`, `.jpeg`, `.webp` are `image`. Nothing is trashed.
 5. **Source date.** Use the first match: (a) filename prefix `YYYY-MM-DD_`; (b) the `source_date=` value on the scan summary line (step 7, sub-step 3), which `scan.py` takes from a message's `Date:`, `Sent:`, `Gesendet:` or `Datum:` header (`reading.md` section 2). If none is found, use `null`. You never read the text to find it.
 6. **Order** inputs oldest first by `source_date`, after step 7. Undated inputs go last. Newer information then overrides older information. This ordering is required in onboard and intro mode.
-7. **Scan every input, then read it in batches.** The scripts extract the full text of every page. The reader agents decide what matters. Never judge an input from its first page or its table of contents. Create the run id and `<today>` with `dates.py run-id` (Conventions). Then, for **every** input (messages and images too):
-   1. **Out-dir.** `<out-dir>` = `${TMPDIR:-/tmp}/secretary/<run_id>/<file-name>/`, where `<file-name>` is the full input file name with its extension (for example `IDSE_L05.pdf`), so `a.pdf` and `a.pptx` never share a folder. Create it with `mkdir -p`. Never write into `in/`.
+7. **Scan every input, then read it in batches.** The scripts extract the full text of every page. The reader agents decide what matters. Never judge an input from its first page or its table of contents. Get `<run_id>`, `<today>` and `<work>` with `dates.py run-id` (Conventions). Then, for **every** input (messages and images too):
+   1. **Out-dir.** `<out-dir>` = `<work>/<file-name>/`, where `<file-name>` is the full input file name with its extension (for example `IDSE_L05.pdf`), so `a.pdf` and `a.pptx` never share a folder. Create it with `mkdir -p`. Never write into `in/`.
    2. **Convert** (not for images): `${CLAUDE_PLUGIN_ROOT}/scripts/to_text.sh <input-file> <out-dir>`. It prints `file=<converted path>`. Use that path in the next sub-step.
    3. **Scan.** `reading.md` section 2 defines the outputs.
       - Non-image: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/scan.py <converted path> --source <input-file> --kind <document|message> --out <out-dir>/scan.json --semester-start <start> --semester-end <end>`
@@ -83,7 +92,7 @@ Phases 0 to 6 never write to Todoist. Only the applier writes, in phase 7.
       The semester dates come from the global config entry of the input's semester. In global scope, use the earliest `start` and the latest `end` of the semesters in scope.
       `scan.py` writes `<out-dir>/scan.txt`, the view the reader reads, and prints one summary line on stdout, exactly as `reading.md` section 2 gives it: `pages_total=<n> vision_pages=<n> vision_read=<n> effort=<1h|hours|days|null> hits=<n> hints=<n> no_text=<true|false> is_lecture_deck=<true|false> source_date=<YYYY-MM-DD|null> view=<scan.txt path> file=<scan.json path>`. The `effort` and `vision_read` values feed `batch_inputs.py`; the rest is used as this phase says. If `no_text=true` (a PPTX with no text on any slide, or a DOCX with no text), STOP and ask for a PDF export, and leave that input out of the batches.
    4. **Batch.** When every input has been scanned, run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/batch_inputs.py <scan.json> <scan.json> …`, with the scan.json paths of all inputs that have text, in one command. It prints one line per batch, `batch <n> effort=<low|medium|high> chars=<n> vision=<n> inputs=<k>`, followed by the indented scan.json paths of that batch. Keep the `effort` value of each batch.
-   5. **Read.** Spawn one reader per batch, all in one message, so they run in parallel. Each reader is `subagent_type: secretary:reader`. Pass the Agent tool's `effort` parameter = that batch's `effort`. The prompt is these lines, then one block per input of the batch (absolute paths; `Mode: intro` in intro mode):
+   5. **Read.** Spawn one reader per batch, all in one message, so they run in parallel. Each reader is `subagent_type: secretary:reader`, with `model: haiku` (the reader prompt is written for that model, and stating it removes a guess). Pass the Agent tool's `effort` parameter = that batch's `effort`. The prompt is these lines, then one block per input of the batch (absolute paths; `Mode: intro` in intro mode):
       ```
       Today: <today>
       README: <unit README, or none>
@@ -102,6 +111,8 @@ Phases 0 to 6 never write to Todoist. Only the applier writes, in phase 7.
 
 ## Phase 2: Interpret
 
+The steps are numbered for reference and do not all run in number order: **Relative dates** runs before **Do and Submit dates**, and **Past filter** runs after **Keys** and **In-batch dedup**.
+
 1. **Semester** of each input. Semester scope: the semester. Global scope: `routing.md` section 4. If unresolved, raise a question.
 2. **Unit** of each item.
    - `onboard`: the onboarded unit, for every input and item.
@@ -113,7 +124,7 @@ Phases 0 to 6 never write to Todoist. Only the applier writes, in phase 7.
    - `about`: the digest `about`.
    - `work`: the digest `work` (`group`, `individual`, `split` or `unknown`). The README decides when it can: the first word of the README's `Group work` value (printed by `readme_check.py` as `work: <group|individual|split|unknown>`) overrides the candidate's `work` unless it is `unknown`. The work labels are written once the README is known: in intro mode, after the README answers in phase 6, step 2; otherwise at phase 5. They follow task-policy section 4.
    - `effort`: the digest `effort` (`<1h`, `hours` or `days`), set by the script. It is used only on `Do` deliverables, and only when it is not null. A null effort adds no label.
-   - `due`: `due.date`, with `T` and `due.time` added when `due.time` is set. If `due.year_inferred` is `true`, add `needs-check`. If `due.relative` is set, resolve it in step 9. If `due` is `null`, the item has no due date.
+   - `due`: `due.date`, with `T` and `due.time` added when `due.time` is set. If `due.year_inferred` is `true`, add `needs-check`. If `due.relative` is set, resolve it in the **Relative dates** step. If `due` is `null`, the item has no due date.
    - `source` (`<file> p.<n>`), copied as it is; `source_date`; `unit`; and whether the date is `stated` or `inferred`.
    Extract nothing else. `ignored` hits and `facts` are not items. Do not split or merge candidates: one candidate is one item.
    - **Lecture reviews** (not in intro mode: intro adds none). For each input whose digest says `is_lecture_deck: true`, add exactly one `lecture-review` item. The rule is `task-policy.md` section 2; these are its commands, in order. `<ids>` is the `ids=` value of `schedule_lookup.py ids` (step 10).
@@ -130,12 +141,13 @@ Phases 0 to 6 never write to Todoist. Only the applier writes, in phase 7.
    - A `Submit` candidate without a `Do` of its own stands alone.
    Never subtract days by hand.
 5. **Type.** Already set in step 3. Change a type only as step 3 allows.
-6. **Detail filter.** Compute the effective level of the item's unit (phase 0, step 3.5) and drop items whose type is not in it (`task-policy.md` section 1). Each dropped item goes into `filtered[]` with its `source`, `title`, `type` and `reason`. It is not an op. The plan shows the count and the log has the table.
+6. **Detail filter.** Compute the effective level of the item's unit (phase 0, **Effective detail level**) and drop items whose type is not in it (`task-policy.md` section 1). Each dropped item goes into `filtered[]` with its `source`, `title`, `type` and `reason`. It is not an op. The plan shows the count and the log has the table.
 7. **Resources.** `resource` items are not tasks. In `all` mode, collect them into the weekly rollup of their unit (`task-policy.md` section 4). Get the week with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dates.py week --start <semester start> --date <schedule event date, or source_date>`, which prints `week=<N> sunday=<YYYY-MM-DD>`. The rollup's due date is its `sunday`.
 8. **Keys.** Assign a key (`task-policy.md` section 3). The CODE is the unit code. Use the unit's own numbering. A `Do` gets its assignment key (`DS1-LAB-01-2`); its `Submit` gets the `SUB` key (`DS1-SUB-LAB01-2`). If an ID cannot be determined, use a slug and add `needs-check`. For `PREP`, lecture `REV` and `ACC` keys, follow the session-code and date rules in task-policy section 3; never invent a session number.
 9. **In-batch dedup.** Group items by key. One key means one op, however many inputs mention it. Take the due date from the newest dated source (step 11). Join all sources with `; ` in `source`.
 10. **Relative dates** ("before the next session", "after lab 4", "until Thursday"). Resolve them from the schedule JSON loaded in phase 0 and from the recurring rules in the unit's README. Never guess a date. This step runs before step 4 for any item with a relative `due`; lecture-review due dates are in step 3.
     - **Run the script, never apply these rules by hand.** Relative dates come from `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/schedule_lookup.py`. Get the unit's course ids with `ids --schedule <schedule path> --course-folder <container or leaf folder> [--module-code <module code>] [--schedule-ids <the unit's schedule_ids>]` and copy the `ids=` value (`none` means no schedule courses). Get the next session with `next --schedule <schedule path> --ids <ids> --after <source date>`. Copy `event`, `due` and `session_code` from its line, and add `needs-check` when `needs_check=true`. `none` means the question path below. The rules that follow are the documentation of that script.
+    - **No command fits.** A relative date that none of the commands above can resolve (for example "one week after each lab session") is a question to the student, and the item gets `needs-check` and no due date until the student answers. You do no date arithmetic of your own: no offsets, no counting of weekdays. The rule for a `Do` without a deadline (**Do and Submit dates**) does not apply here: this item has a deadline, only not a resolved one.
     - **Schedule courses of a unit.** Use the unit's `schedule_ids` if it sets them. Otherwise take the `courses[]` entries whose `code` equals the MOD code of the unit's container or leaf course folder (`MOD1-05_SaTS1` gives `MOD1-05`). For a module, also take the `courses[]` ids equal to or ending in `_<module code>`. `MOD1-05` may have four ids (`SATS`, `SATS_UML`, `SATS_EP`, `SATS_CPC`). Do not match on the config's short code.
     - If no schedule course matches, the unit has no events: raise a question and add `needs-check`.
     - **Next session.** Among `events[]` whose `course_id` is one of those ids, take the candidates with: `date` strictly after the source date; `component` one of `session`, `lecture`, `exercise`, `lab`; `optional` not `true`. Sort by `date`, then `start`. Drop a candidate whose date falls in a `periods[]` entry with `lectures: false`, unless that entry's `exceptions[]` lists the date. Drop a candidate in a period with `regular_weekly_lectures_suspended: true` when its `context` is `regular_week`. Drop a candidate in a period of kind `exam_period`. The first remaining candidate is the session. If none remains, or the source date is null, ask the user.
@@ -144,7 +156,7 @@ Phases 0 to 6 never write to Todoist. Only the applier writes, in phase 7.
     - **Group events.** An exercise or lab with `group_options` is one event: one date, one key, never one task per group. Put the group options (`group`, `start`, `end`, `room`) in the task description. The event's `start` and `end` span all options.
     - A date the material states outright is not resolved by this rule. Inferred dates get `needs-check`; stated dates do not.
 11. **Conflict rule.** When sources in the batch disagree on a key's due date, the newer dated source wins. If either source is undated, raise a question and hold the op: write it as `skipped` with `reason: "held: question <id>"`. When the answer arrives (phase 6), replace it with a create or update op.
-12. **Past filter** (every mode; task-policy section 4). After keys are assigned (step 8) and merged (step 9), write one line per item that has a due date, `key<TAB>due`, to `${TMPDIR:-/tmp}/secretary/<run_id>/past-due.tsv`. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dates.py past-due --today <today> --file <tsv>`. It prints the keys whose due date is before today. Those items are **not ops**: they go to the run file `past[]` (source, title, type, due, key), and the plan shows them as one line. There is no question for them. A `Do` whose `Submit` is still ahead is not past (step 4).
+12. **Past filter** (every mode; task-policy section 4). After keys are assigned (step 8) and merged (step 9), write one line per item that has a due date, `key<TAB>due`, to `<work>/past-due.tsv`. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dates.py past-due --today <today> --file <tsv>`. It prints the keys whose due date is before today. Those items are **not ops**: they go to the run file `past[]` (source, title, type, due, key), and the plan shows them as one line. There is no question for them. A `Do` whose `Submit` is still ahead is not past (step 4).
 
 ## Phase 3: Reconcile with Todoist (read-only)
 
@@ -169,7 +181,7 @@ Do not write to Todoist in this phase. Items in `past[]` are not reconciled.
    - `labels`, when the type, the `needs-check` state or the effort changed.
    Any other new date, for example an acceptance date next to a hand-in, is **not** an update: it becomes a separate item with its own key.
    New facts go into the description as **one appended provenance line** `<source_date>: <what changed> (source: <where>)`, for example `2026-11-02: due 2026-11-14 → 2026-11-21 (source: 2026-11-02_ilias_awe.md)`. Set `todoist_id` from the lookup. Write the full new description to `description`: the applier writes the description as a whole. If step 8 also gives this key a priority change, fold it into this update (`changes.priority` and `priority`), so the key has one op.
-8. **Reprioritize** (once per run, after the project listing). Write `${TMPDIR:-/tmp}/secretary/<run_id>/tasks.tsv` with one line per open task in the semester projects, **with or without a due date**: `id<TAB>due<TAB>current`. `due` is `YYYY-MM-DD`, or empty when the task has no due date; `current` is the task's `priority` (`p1` to `p4`). A task whose due date was removed is included with an empty `due`, so it gets its priority refreshed (p4). Then run:
+8. **Reprioritize** (once per run, after the project listing). Write `<work>/tasks.tsv` with one line per open task in the semester projects, **with or without a due date**: `id<TAB>due<TAB>current`. `due` is `YYYY-MM-DD`, or empty when the task has no due date; `current` is the task's `priority` (`p1` to `p4`). A task whose due date was removed is included with an empty `due`, so it gets its priority refreshed (p4). Then run:
    `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/priority.py --today <today> --file <tsv>`
    It prints `id<TAB>current<TAB>target` for each row whose priority is wrong. For each printed row:
    - if the task has a `key:` line in its description, make a priority-only `update` op: `source: "reprioritize"`, `semester` (the semester of the task's project), `key`, `todoist_id`, `changes: {priority: [current, target]}`, `priority: target`, `status: pending`, and a uuid. If this key already has a skip (step 5) or an update (step 7), do not add a second op: the priority goes into that op (`changes.priority` and `priority`), and a skip is replaced by the update. A key never has a reprioritize op paired with a skip or another update;
@@ -179,7 +191,7 @@ Do not write to Todoist in this phase. Items in `past[]` are not reconciled.
 
 Follow `routing.md`. For each input, produce one file op. Nothing is trashed.
 
-1. Choose the destination folder (`routing.md` section 1) and the semester (global scope). The destination is inside the unit path of the input's unit, or `misc/random_notes/` for messages and screenshots. `routing_overrides` is ignored in v0.1 (see phase 0, step 3.5).
+1. Choose the destination folder (`routing.md` section 1) and the semester (global scope). The destination is inside the unit path of the input's unit, or `misc/random_notes/` for messages and screenshots. `routing_overrides` is ignored in v0.1 (see phase 0, **Effective values**).
 2. Choose the action:
    - `message` (`.md`, `.txt`, `.eml`): `move` to `<unit path>/misc/random_notes/`, or to `<semester>/misc/random_notes/` when the unit is unclear.
    - A screenshot (an `image` whose first page line in its digest starts with `screenshot`): `move` to `random_notes` in the same way.
@@ -195,7 +207,7 @@ Follow `routing.md`. For each input, produce one file op. Nothing is trashed.
    - `projects`: a map from semester id to Todoist project name, for example `{ "s1_w2026": "Masters S1 W2026" }`;
    - `lookup_since`: the value computed in phase 3, step 1;
    - `phase: awaiting_confirmation`.
-2. `inputs[]`: each with `file`, `kind`, `source_date` (null if unknown), `size_bytes`, `pages_total`, `pages_read`, `pages_skipped` (an integer count) and `skipped_reason` (present when `pages_skipped` is above 0), all from phase 1, step 7. Also `digest`, `summary`, `topics`, `is_lecture_deck` and `lecture_no` from phase 1, step 7, and for a lecture deck `unit`, `deck_date` and `summary_index` from phase 2, step 3.
+2. `inputs[]`: each with `file`, `kind`, `source_date` (null if unknown), `size_bytes`, `pages_total`, `pages_read`, `pages_skipped` (an integer count) and `skipped_reason` (present when `pages_skipped` is above 0): `size_bytes` from phase 1 **Size**, the rest from the **Copy** sub-step of phase 1. Also `digest`, `summary`, `topics`, `is_lecture_deck` and `lecture_no` from that sub-step, and for a lecture deck `unit`, `deck_date` and `summary_index` from phase 2 **Lecture reviews**.
 3. `filtered[]`: each dropped item from phase 2, step 6, with `source`, `title`, `type` and `reason`. Write `[]` when nothing was dropped.
 4. `todoist_ops[]`:
    - Every op has `status: pending`, or `skipped` for no-ops (skip, held, completed-not-reopened).
@@ -205,17 +217,17 @@ Follow `routing.md`. For each input, produce one file op. Nothing is trashed.
      - `labels` follow task-policy section 4: the type, `effort:<…>` on `Do` tickets, `group` or `individual` from the work, and `needs-check` when a value was inferred.
      - `created_on` is the item's source date (ISO), or `undated` when the source has no date.
      - Add `channel` when the material names one (ILIAS, Moodle, email).
-     - Create ops do **not** carry `description`. After the ops are written, run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/render_description.py <run file> --readme <section>=<unit README>`, with one `--readme` per unit section in the run (the section is the op's `section`; the README is that unit's `README.md`). It writes the derived Submit `about`, renders every create op's description from these fields (`task-policy.md` section 4), and exits 2 without writing when a README cannot be read. Leave out `--readme` for a unit whose README does not exist; in intro mode pass the README draft (`<out-dir>/README.draft.md`) instead. Then validate.
+     - Create ops do **not** carry `description`. After the ops are written, run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/render_description.py <run file> --readme <section>=<unit README>`, with one `--readme` per unit section in the run (the section is the op's `section`; the README is that unit's `README.md`). It writes the derived Submit `about`, renders every create op's description from these fields (`task-policy.md` section 4), and exits 2 without writing when a README cannot be read. Leave out `--readme` for a unit whose README does not exist; in intro mode pass the README draft (`<work>/README.draft.md`) instead. Then validate.
    - Update ops carry `changes`, `description` (full new text), `todoist_id`, `semester`, `priority` (when the due date or priority changes), and `reopen: true` where phase 3 step 5 says so.
    - Ordering: every rollup (parent) op comes before its sub-task ops. Sub-tasks carry `parent_key`, the key of their parent. The applier creates parents first and records their `todoist_id`.
 5. `past[]`: each item from phase 2, step 12, with `source`, `title`, `type`, `due` and `key`. Write `[]` when there are none. These are not ops.
 6. `file_ops[]`: each with `file`, `action` (`move` or `leave`), `dest` (for `move`, the unit path plus `misc/random_notes/` or the subfolder), `kind`, `reason`, `semester` and `status: pending`.
-7. `questions[]`: all open questions, batched, each with `id`, `text`, `options` and `answer: null`. This includes the `readme-<CODE>` questions (phase 0, step 3.4), the held items (phase 2, step 11), the lecture deck date when `source_date` is null, and the intro README questions (`intro` skill).
+7. `questions[]`: all open questions, batched, each with `id`, `text`, `options` and `answer: null`. This includes the `readme-<CODE>` questions (phase 0 **README gate**), the held items (phase 2, step 11), the lecture deck date when `source_date` is null, and the intro README questions (`intro` skill).
 8. **Validate:** `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/validate_config.py --kind run <scope>/in/.secretary-run.json`. If it fails, fix the reported fields and validate again. Do not continue with an invalid file.
 
 ## Phase 6: Confirm
 
-1. **Show the plan.** Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plan_summary.py <scope>/in/.secretary-run.json` and show its output **verbatim**. It prints one line per ticket, the past and filtered items on one line each, the files as one line, and the questions. Do not count anything by hand. Use `plan_summary.py --details` only when the user asks for the full tables.
+1. **Show the plan.** Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plan_summary.py <scope>/in/.secretary-run.json` and show its output **verbatim**. It prints one line per ticket, the past and filtered items on one line each, the files as one line, and the questions. Do not count anything by hand. Use `plan_summary.py --details` only when the user asks for the full tables. In `onboard`, when phase 1 **Inventory** left files out as belonging to another unit, add one line after the output: `Not in this run: <file>, <file>`.
 2. **Ask the questions**, all of them, at the end of the message, numbered. Write each answer to `questions[].answer`. Update the ops the answer affects (a held op becomes create, update or skip). When a README answer gives a `Group work` value, write the work labels of the affected ops from it (task-policy section 4). Validate again, and run `plan_summary.py` again if any op changed.
 3. **Hand edits.** The user may edit `<scope>/in/.secretary-run.json` by hand. After any edit, run the validation. If it fails, show the error and ask again.
 4. **Approval.** Continue only on an explicit approval ("yes", "apply", "go"). Any other reply is a change request: apply it to the file, validate, and show the plan again. STOP until approval.
@@ -223,7 +235,7 @@ Follow `routing.md`. For each input, produce one file op. Nothing is trashed.
 
 ## Phase 7: Apply
 
-1. Get the absolute path of `${CLAUDE_PLUGIN_ROOT}/scripts/validate_config.py`. Spawn the applier with the Agent tool, `subagent_type: secretary:applier`, and `effort: low`. The prompt is exactly these three lines, with absolute paths and the run date:
+1. Get the absolute path of `${CLAUDE_PLUGIN_ROOT}/scripts/validate_config.py`. Spawn the applier with the Agent tool, `subagent_type: secretary:applier`, `model: haiku` (the applier prompt is written for that model, and stating it removes a guess) and `effort: low`. The prompt is exactly these three lines, with absolute paths and the run date:
    ```
    Run file: <absolute path of <scope>/in/.secretary-run.json>
    Validator: <absolute path of validate_config.py>
@@ -268,7 +280,7 @@ Follow `routing.md`. For each input, produce one file op. Nothing is trashed.
 
 1. Set `phase: closed` in the run file and validate it.
 2. Move the run file to the permanent record: `mv <scope>/in/.secretary-run.json <scope>/out/<run_id>.run.json`.
-3. List `<scope>/in/`. Only these may remain: unfiled files, files awaiting filing, and files kept because of a failed op. Report them.
+3. List `<scope>/in/`. Only these may remain: unfiled files, files awaiting filing, files kept because of a failed op, and, in `onboard`, files left out as belonging to another unit (reason "other unit"). Report them.
 4. Final report to the user: the output of `plan_summary.py`, the log path(s), leftovers and their reasons, pending file ops (`/secretary:file`), and the next step.
 
 ## Mode differences
@@ -278,13 +290,14 @@ Follow `routing.md`. For each input, produce one file op. Nothing is trashed.
 | Typical input | Weeks of backlog for **one unit** (leaf course or module) | One week's or one event's material | The intro document and `intro_notes.md` in the unit folder or its `misc/` (not `in/`) |
 | Reader `Mode` | `normal` | `normal` | `intro` (also writes `fact` lines) |
 | Reader batches | `batch_inputs.py`, one reader per batch | same | same |
-| README gate (phase 0, step 3.4) | STOP if missing or incomplete | Question `readme-<CODE>` if missing or incomplete | Skipped |
-| README | Read, for terminology | Read, for terminology | Written from `reference/templates/course-README.md` |
+| README gate (phase 0 **README gate**) | STOP if missing or incomplete | Question `readme-<CODE>` if missing or incomplete | Skipped |
+| README | Read, for terminology | Read for the gate, the work labels and the Submit text; readers get `README: none` | Written from `reference/templates/course-README.md` |
+| README write | Not written | Not written | After the applier returns without a failed op (or the student continues past failures) and before `phase: logging` is set, so a run resumed in `applying` writes it again (`skills/intro/SKILL.md`) |
 | Ordering | Chronological (required) | Chronological | Chronological (required) |
 | In-batch dedup | Heavy: the same assignment appears in many decks | Light | Light |
-| Past items (phase 2, step 12) | Go to `past[]`, no question | Go to `past[]`, no question | Go to `past[]`, no question |
-| Detail filter (phase 2, step 6) | Applied | Applied | Not applied: every item becomes a ticket. `resource` items are still not tasks, so they go to `filtered[]` with reason "resource is not a task" |
-| Lecture reviews (phase 2, step 3) | One per deck at `balanced` and `all`; none at `minimal` | Same as onboard | None |
+| Past items (phase 2 **Past filter**) | Go to `past[]`, no question | Go to `past[]`, no question | Go to `past[]`, no question |
+| Detail filter (phase 2 **Detail filter**) | Applied | Applied | Not applied: every item becomes a ticket. `resource` items are still not tasks, so they go to `filtered[]` with reason "resource is not a task" |
+| Lecture reviews (phase 2 **Lecture reviews**) | One per deck at `balanced` and `all`; none at `minimal` | Same as onboard | None |
 | Todoist ops | Create or update for each item | Create or update for each item | A create op for every item, dated or not, from the introduction and its notes |
 | File ops | As phase 4 | As phase 4 | None: `file_ops` is empty |
 | Phase 9 (files, summaries) | Runs | Runs | Not run |

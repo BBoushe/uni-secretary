@@ -1,4 +1,4 @@
-<!-- Daily brief template for /secretary:review. One line per item, nothing longer. Cap: 250 words in total.
+<!-- Daily brief template for /secretary:review. One line per item, nothing longer. Cap: about 250 words for the sections the model writes; the script's task lines are copied whole.
      The four day sections are the output of brief_data.py, pasted as it is in place of their headings: it prints
      each group's own "## <group> (n)" heading, its count and its items, and leaves out empty groups ("none" when
      nothing is left). Its "## Stale priorities (n): ..." line goes after Needs you. The log sections (Changed since
@@ -28,4 +28,4 @@
 - <UNIT>: <Group work, Submission> unknown. Run /secretary:intro <UNIT>.
 
 nudged: <YYYY-MM-DD>
-<!-- The nudged line is the last line of every brief. Copy the date of the last README nudge: today when this brief showed one, otherwise the date from the previous brief. -->
+<!-- The nudged line is the last line of every brief. It holds the date of the last README nudge: today when this brief showed one, otherwise the date from the previous brief, or `none` when there has been no nudge yet. -->
