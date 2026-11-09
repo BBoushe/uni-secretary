@@ -1,59 +1,74 @@
 ---
 name: setup
-description: Set up the secretary plugin for a semester. Runs configure, creates the folders and stub files that the configs name, checks the Todoist connection and reconciles the semester project and course sections with Todoist, asking before any creation. Use when the user asks to set up, initialise or prepare secretary, or a new semester.
+description: "Prepares a semester: runs configure, creates the folders and stub files, and matches the Todoist project and sections. Run it once per semester, first."
 disable-model-invocation: true
-allowed-tools: Read, Write, Edit, Glob, Bash(mkdir -p *), Bash(python3 *scripts/validate_config.py *), mcp__plugin_todoist_todoist__find-projects, mcp__plugin_todoist_todoist__add-projects, mcp__plugin_todoist_todoist__find-sections, mcp__plugin_todoist_todoist__add-sections, mcp__plugin_todoist_todoist__user-info
+model: sonnet
+allowed-tools: Read, Write, Edit, Glob, AskUserQuestion, Bash(mkdir -p *), Bash(python3 *scripts/validate_config.py *), mcp__plugin_todoist_todoist__find-projects, mcp__plugin_todoist_todoist__add-projects, mcp__plugin_todoist_todoist__find-sections, mcp__plugin_todoist_todoist__add-sections, mcp__plugin_todoist_todoist__user-info
 ---
 
 # secretary: setup
 
-Run once per semester. Setup is idempotent: it creates only what is missing and never overwrites an existing file or folder. It never moves or deletes anything.
+Run once per semester. Setup is idempotent: it creates only what is missing and never replaces a file or folder that exists. The one edit it makes to an existing file is writing a Todoist project or section name back into the config (Step 4). It never moves or deletes anything.
 
-## Step 0: Resolve scope
+## Step 0: Find the root
 
-**Root rule.** The root is the nearest folder, walking up from the working directory, whose `secretary.yaml` has a top-level `semesters` key. If no root is found, ask the user for the path to `Courses/` and use that. Never create config in a guessed place.
+The root is the nearest folder, starting at the working directory and walking up to the filesystem root, whose `secretary.yaml` has a top-level `semesters` key. A `secretary.yaml` with a top-level `semester` key is a semester config, not the root.
 
-## Step 1: Configure
+No root found: ask for the path to `Courses/` and check with `Glob` that it exists. Use it as the root. Never create config in a guessed folder.
 
-Read `${CLAUDE_PLUGIN_ROOT}/skills/configure/SKILL.md` and run its full flow now. It is the only place the questions are defined. It ends with the global and semester config written and valid. If the user cancels, stop here.
+## Step 1: Check the Todoist connection
 
-## Step 2: Create what the configs name
+Call `mcp__plugin_todoist_todoist__user-info`, a read-only tool. Checking first spares the student from answering every question and then learning that Todoist is missing.
 
-Read the global and semester configs. Create only what is missing. Check each path with `Glob` before creating it, and create folders with `mkdir -p`.
+- It answers: Todoist is connected. Go on.
+- It fails or the tools are missing: Todoist is unavailable. Tell the student:
+  1. Run `/plugin marketplace add doist/todoist-mcp`, then `/plugin install todoist@doist`.
+  2. Authenticate the Todoist connection (OAuth) when prompted.
+  3. Run `/secretary:setup` again once it is connected. Scaffolding already done is kept.
+
+  Then continue with Steps 2 and 3. Step 4 is skipped, and the summary says to run setup again once Todoist is connected.
+
+## Step 2: Configure
+
+Read `${CLAUDE_PLUGIN_ROOT}/skills/configure/SKILL.md` and run its flow now, except its Done step (setup prints its own summary). It is the only place the questions are defined. Always ask its Q3 (which semester), even when the student changes only global settings: setup works on that semester.
+
+The check is that the global and the semester config are written and validate (exit 0). If the student cancels, stop here.
+
+## Step 3: Create what the configs name
+
+Read the global and the semester config. Create only what is missing. Check each path with `Glob` before creating it, and create folders with `mkdir -p`.
 
 1. Root: `<root>/in/` and `<root>/out/`.
 2. Semester `<semester>`: `<semester>/in/`, `<semester>/out/`, `<semester>/out/daily_briefs/`, `<semester>/misc/introduction_day/`, `<semester>/misc/misc/`, `<semester>/misc/schedule/`, `<semester>/misc/random_notes/`.
-3. The schedule file named by `schedule`: if missing, read `${CLAUDE_PLUGIN_ROOT}/reference/templates/schedule.json` and write it unchanged. Never overwrite it.
+3. The schedule file named by `schedule`: if missing, read `${CLAUDE_PLUGIN_ROOT}/reference/templates/schedule.json` and write it unchanged.
 4. For each `courses[]` entry:
    - **Leaf course** (`folder`): create the course folder with its layout: `books/`, `homework/finished/`, `labs/finished/`, `lectures/`, `misc/`, `misc/random_notes/`, and `README.md` from `${CLAUDE_PLUGIN_ROOT}/reference/templates/course-README.md`, filled with the code and Todoist section.
    - **Container** (`modules[]`): create only the container folder. Do not create the container's own layout or README. For each module, create the module folder with the same full layout and README, and name the parent course in its README.
 
-Never write over an existing file. Record every folder and file as "created" or "already existed".
+Write over no existing file: an existing README or schedule is the student's work. Record every folder and file as "created" or "already existed". The check is that each path above now exists.
 
-## Step 3: Check the Todoist connection
+## Step 4: Match the Todoist project and sections
 
-Call `mcp__plugin_todoist_todoist__user-info`, a read-only tool. If it fails or the tools are missing, stop Step 4 and tell the user:
+Skip this step when Step 1 found Todoist unavailable.
 
-1. Run `/plugin marketplace add doist/todoist-mcp`, then `/plugin install todoist@doist`.
-2. Authenticate the Todoist connection (OAuth) when prompted.
-3. Run `/secretary:setup` again. Scaffolding already done is kept.
+**Nothing is created silently.** Each name in the config is first looked up. A name that is found is used. A name that is not found needs the student's decision.
 
-## Step 4: Reconcile the Todoist project and sections
+**Name matching, for the project and for every section.** Match case-insensitively. Whenever the name in Todoist differs from the name in the config in any character, case included, write the Todoist name back into the config (`todoist.project` or the unit's `todoist_section`) and re-validate the semester config (`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/validate_config.py --kind semester <semester config>`, exit 0 required; otherwise show the messages and stop). The reason: the applier looks both up by exact name, so a config that differs only in case would fail there.
 
-**Nothing is created silently.** Each name in the config is first looked up. A name that is found is used. A name that is not found needs the user's decision.
-
-1. **Project.** `find-projects` with `searchText` = `todoist.project`. Accept an exact case-insensitive match. If there is none, list the closest matches (projects sharing a word or prefix with the name) and ask the user to choose one of:
-   - **pick**: use that project. If its exact name differs from the config, write it back to `todoist.project`, re-validate the semester config, and continue;
+1. **Project.** `find-projects` with `searchText` = `todoist.project`. Take the case-insensitive match. If there is none, list the closest matches (projects sharing a word or prefix with the name) and ask the student to choose one of:
+   - **pick**: use that project, with the name matching rule above;
    - **create**: after a confirmation that names the project, call `add-projects` with `projects: [{"name": "<name>"}]`;
-   - **re-enter**: the user types a name, and this step runs again.
-2. **Sections.** `find-sections` with the project ID and no `searchText`, to list the existing sections. For each unit whose `todoist_section` is not an exact match, follow the same three choices. Pick writes the exact name back into that unit's `todoist_section` and re-validates. Create asks for confirmation for the batch, then calls `add-sections` with `sections: [{"name": "<section>", "projectId": "<id>"}]`. A container's section is only checked if it is set.
+   - **re-enter**: the student types a name. Write it to `todoist.project`, re-validate, and run this item again.
+2. **Sections.** `find-sections` with the project ID and no `searchText`, to list the existing sections. For each unit whose `todoist_section` has no case-insensitive match, follow the same three choices. Create asks for one confirmation for the batch, then calls `add-sections` with `sections: [{"name": "<section>", "projectId": "<id>"}]`. A container's section is checked only if it is set.
 3. Never rename or delete an existing project or section.
+
+The check is that every project and section in the config now exists in Todoist under exactly that name, or was skipped by the student.
 
 ## Step 5: Summary
 
 Print one list:
 
-- Created: each folder and file created in Step 2.
-- Already existed: each folder and file that was kept.
-- Todoist: each project and section, marked found, picked, created or skipped.
+- Created: the folders and files created in Step 3, by their top folder.
+- Already existed: what was kept.
+- Todoist: each project and section, marked found, picked, created or skipped. If Step 1 found Todoist unavailable: "not reconciled; run `/secretary:setup` again once Todoist is connected".
 - Next steps: put your schedule JSON in place of the skeleton if it is one. For each unit, put its introduction document (or `intro_notes.md`) in the unit folder or its `misc/`, and run `/secretary:intro <UNIT>` (it fills the README, asks about group work and submission, and creates the tickets for the dates it states). Then run `/secretary:onboard <UNIT>` (a course code or a module code) after dropping that unit's material into `<semester>/in/`, or `/secretary:process` for ongoing material.

@@ -1,52 +1,69 @@
 ---
 name: help
-description: Explain what the secretary plugin does, check the current state of the Courses folder and recommend the next step. Use when the user asks for help, what to do next, how secretary works, or which command to run.
-allowed-tools: Read, Glob, Grep, Bash(python3 *scripts/readme_check.py *)
+description: "University course secretary: checks the state of the student's Courses folder and recommends the next secretary command, and explains how the plugin and its commands work. Use when the student asks what to do next with secretary, which secretary command to run, or how secretary works."
+model: haiku
+allowed-tools: Read, Glob, Grep, Bash(python3 *scripts/readme_check.py *), Bash(python3 *scripts/dates.py *), Bash(date +%F)
 ---
 
 # secretary: help
 
-Read-only. This skill never writes anything, never edits a file, never moves a file and never calls Todoist. It only reads files and reports.
+Read-only. This skill never writes anything, never edits a file, never moves a file and never calls Todoist. It reads files and reports.
 
-## 1. Overview
+## Step 0: Today and the two cutoffs
+
+The scripts do the date arithmetic; you compare ISO dates as text (`2026-11-02` sorts before `2026-11-09`) and never count days.
+
+1. `date +%F` is `<today>`.
+2. `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dates.py offset --date <today> --days -7` prints `date=<D>`: that `<D>` is `<cutoff7>`, for the README nudge.
+3. The same with `--days -14` gives `<cutoff14>`, for the long gap.
+
+When a date matters, report the date, not how many days ago it was.
+
+## Step 1: Check the state (read-only)
+
+Say "not found" rather than guessing. Empty `in/` and `out/` folders and README files that still hold placeholders are normal right after setup: they are not problems.
+
+1. **Root.** The root is the nearest folder, starting at the working directory and walking up to the filesystem root, whose `secretary.yaml` has a top-level `semesters` key. A `secretary.yaml` with a top-level `semester` key is a semester config, not the root. If none is found, say so, treat it as "no config" and go to Step 2.
+2. **Config.** Does the root `secretary.yaml` exist? List each `<root>/<semester>/secretary.yaml` (Glob `<root>/*/secretary.yaml`). For each semester, list its units: each course, and for a container its modules. Flag any `MOD*_*` folder that has module subfolders (with `lectures/` or `homework/`) that the config does not list as modules.
+3. **README check.** For each unit run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/readme_check.py <unit path>/README.md`, where the unit path is `<semester>/<course folder>` or, for a module, `<semester>/<course folder>/<module folder>`. The first line is `state: missing|template|partial|complete`. `complete`: fine. `partial` or `template`: the unit fails, with its `missing:` lines. `missing` (no README, or an empty one): the unit fails, with no README. A failing unit needs `/secretary:intro <UNIT>`.
+4. **Unknown fields (nudge).** `unknown:` lines are not failures. Read the last line `nudged: <value>` of the newest brief in `<semester>/out/daily_briefs/` (the newest by the date in its name). A `<value>` that is a date is the last nudge. With no such line, or a value that is not a date (`none`), there has been no nudge yet. When there has been none, or the last nudge is before `<cutoff7>`, give each unit with unknown fields one line: `<UNIT>: <fields> unknown. Run /secretary:intro <UNIT>.` Otherwise say nothing about them. Help writes nothing; the next brief records the nudge.
+5. **Per semester** (every semester, or only the one containing the working directory):
+   - **Open run.** Does `<semester>/in/.secretary-run.json` exist? If so, read its `mode`.
+   - **Pending file ops.** Grep `"status": "pending"` in `<semester>/out/*.run.json` and `<root>/out/*.run.json`, listing the matching files. The pattern also matches Todoist ops and `leave` items, so read the `file_ops` of each matching file. A file op with `status: pending` (a `move` waiting, or a `leave`) is a pending file op: collect the file names.
+   - **Files in `in/`.** The non-dotfiles of `<semester>/in/`. The new ones are those that no pending file op names. Name up to five and say "and more" beyond that.
+   - **Onboarded units.** Grep `"mode": "onboard"` in `<semester>/out/*.run.json`, listing the matching files. A run file is named `<run id>.run.json` and the run id ends in the unit code, so a unit is onboarded when a matching file name ends in `_<unit code>.run.json`.
+   - **Schedule.** The file named by `schedule` in the semester config: does it exist, and does it have at least one event? A skeleton from setup has none.
+   - **Brief.** Is there a file named `<today>.md` in `<semester>/out/daily_briefs/`?
+   - **Logs.** The newest log in `<semester>/out/` by the date prefix of its name (`*.md` and `*.run.json`). Note its date.
+6. **Root inbox.** The non-dotfiles of `<root>/in/` (the new ones as above, up to five names), and whether `<root>/in/.secretary-run.json` exists; if so, read its `mode`.
+
+## Step 2: Recommend the next step
+
+Use the first matching rule, in this order. The order matters: an open run always has files in `in/`, and every pipeline command stops at the run's lock, so the open run must be handled before the files.
+
+1. No config at all: `/secretary:setup`.
+2. An open run (a `.secretary-run.json` in an `in/` folder): resume it with `/secretary:<mode>`, the `mode` of the run file. The command's lock check resumes the run at its recorded phase.
+3. Config, but no course content (the schedule file is missing or has no events, or module folders that are not listed as modules): put your schedule JSON in `<semester>/misc/schedule/`, run `/secretary:configure` (its Q7, courses and modules, asks about modules), then drop the introduction document into the unit folder or its `misc/` and run `/secretary:intro <UNIT>` for each unit.
+4. New files in `in/` (files that no pending file op names): `/secretary:intro <UNIT>` first, then `/secretary:onboard <UNIT>`, when a unit's README fails the check. Otherwise `/secretary:onboard <UNIT>` (a course or module code) for a unit that has not been onboarded, and `/secretary:process` for ongoing material.
+5. Pending or unfiled file ops: `/secretary:file`.
+6. No brief for today: `/secretary:review`.
+7. Long gap (the newest log is dated before `<cutoff14>`): `/secretary:review`, then `/secretary:process` for anything in `in/`.
+
+If no rule matches, say that nothing needs attention.
+
+## Step 3: Print
+
+1. First the one recommended command, and one sentence on why.
+2. Then the state as a short list that holds only what needs attention: failing READMEs, nudges, an open run, new files (by name), pending file ops (by file name), no brief today, a long gap (with the date of the newest log). Say nothing about what is fine.
+3. Print Overview, Commands and Routines below only when the student asked how secretary works or which commands exist, or when there is no config yet.
+
+## Overview
 
 Secretary turns course material dropped into `in/` folders (slides, PDFs, screenshots, pasted emails and announcements) into Todoist tasks. It files the material into the course folders, writes a log for every run, and writes a short daily brief.
 
 The workflow: once per unit, run `intro` on its introduction document (it fills the unit README and creates a ticket for each date the introduction states). Then drop files into `<semester>/in/`, run `onboard` or `process`, confirm the plan, and read the brief with `review`.
 
-## 2. Check the current state (read-only)
-
-1. **Root.** Find the root: the nearest folder, walking up from the working directory, whose `secretary.yaml` has a top-level `semesters` key. If none is found, say so and go to step 3 with "no config".
-2. **Config.** Report whether the root `secretary.yaml` exists, and list each `<root>/<semester>/secretary.yaml` found (Glob `<root>/*/secretary.yaml`). For each semester, list its units: each course, and for a container its modules. Flag any `MOD*_*` folder that has module subfolders (with `lectures/` or `homework/`) the config does not list as modules.
-   **README check (read-only).** For each unit, run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/readme_check.py <unit path>/README.md`. Read the first line, `state: missing|template|partial|complete`. `complete`: the README is complete. `partial` or `template`: list the unit with its `missing:` fields. `missing` (no README, or an empty one): list the unit as having no README. Report the units that fail, by name; these need `/secretary:intro <UNIT>`.
-   **Unknown fields (nudge).** `unknown:` lines are not failures. Read the last line `nudged: <date>` of the newest brief in `<semester>/out/daily_briefs/`. If there is no such line, or it is more than 7 days old, print one line per unit with unknown fields: `<UNIT>: <fields> unknown. Run /secretary:intro <UNIT>.` Otherwise print nothing about them. Help writes nothing; the next brief records the nudge.
-3. **Per semester** (all of them, or only the one containing the working directory):
-   - number of files in `<semester>/in/` (non-dotfiles);
-   - whether `<semester>/in/.secretary-run.json` exists (an unfinished run);
-   - the schedule file named by `schedule` in the semester config: whether it exists, and whether it has at least one event (a skeleton from setup has none);
-   - the README check result for each unit (step 2), so the user sees which units still need `intro`.
-4. **Root inbox.** Count files in `<root>/in/`, and check for `<root>/in/.secretary-run.json`.
-5. **Pending file ops.** Grep `"status": "pending"` in `<semester>/out/*.run.json`. Count the runs that have any, and note any `leave` items.
-6. **Brief.** The newest file in `<semester>/out/daily_briefs/` by its date in the name. Say whether there is a brief for today's date.
-7. **Logs.** The newest log in `<semester>/out/` by the date prefix of its name (`*.md` and `*.run.json`). Report the date and how many days ago it was.
-
-Report the findings as a short list. Say "not found" rather than guessing. Empty `in/` and `out/` folders and README files that still hold placeholders are normal right after setup: report them as such, not as errors.
-
-## 3. Recommend the next step
-
-Use the first matching rule, in this order:
-
-1. No config at all → run `/secretary:setup`.
-2. Config, but no course content (the schedule file is missing or has no events, or module folders not listed as modules) → put your schedule JSON in `<semester>/misc/schedule/`, re-run `/secretary:configure` (its Q7 asks about modules), then drop the introduction document into the unit folder or its `misc/` and run `/secretary:intro <UNIT>` for each unit.
-3. Files in `in/` for a unit whose README fails the check → `/secretary:intro <UNIT>` first, then `/secretary:onboard <UNIT>`. Otherwise `/secretary:onboard <UNIT>` (a course or module code) for the first run of a unit; `/secretary:process` for ongoing material.
-4. Unfinished run (lock file present) → resume it with the skill named by the run file's `mode`: `onboard`, `process` or `intro`. That skill's lock check resumes the run at its recorded phase.
-5. Unfiled files or pending file ops → `/secretary:file`.
-6. No brief for today → `/secretary:review`.
-7. Long gap (newest log more than 14 days old) → `/secretary:review`, then `/secretary:process` for anything in `in/`.
-
-Name the single recommended command first, then one sentence on why.
-
-## 4. Commands
+## Commands
 
 | Command | Use it when |
 |---|---|
@@ -59,11 +76,11 @@ Name the single recommended command first, then one sentence on why.
 | `/secretary:file` | Move files that a run left pending, ask where unfiled files belong, retry failed moves on request |
 | `/secretary:help` | This overview and state check (read-only) |
 
-## 5. Routines
+## Routines
 
 **First time**
 1. Create the `Courses/` folder and the semester folder (for example `s1_w2026`), or use your existing structure.
-2. Run `/secretary:setup`. It asks the configuration questions, including whether a course has modules (for example SaTS1 with CPC, E&P and UML), and whether the Todoist project and sections already exist. It creates the missing folders, a schedule skeleton if needed, and reconciles Todoist, asking before any creation.
+2. Run `/secretary:setup`. It asks the configuration questions, including whether a course has modules (for example SaTS1 with CPC, E&P and UML), and whether the Todoist project and sections already exist. It creates the missing folders, a schedule skeleton if needed, and matches the names with Todoist, asking before any creation.
 3. Put your schedule JSON in `<semester>/misc/schedule/` (re-run `/secretary:configure` to pick it up).
 4. For one unit, put its introduction document (or `intro_notes.md`) in the unit folder or its `misc/`, and run `/secretary:intro <UNIT>`. Read the plan, answer the questions, and approve. This fills the unit README and creates the key-date tickets.
 5. Drop material for that unit (a course, or a module) into `<semester>/in/`.
