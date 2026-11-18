@@ -69,7 +69,7 @@ The workflow: once per unit, run `intro` on its introduction document (it fills 
 |---|---|
 | `/secretary:setup` | Once per semester: runs configure, creates folders, checks the Todoist project and sections (asks before creating any) |
 | `/secretary:configure` | Change a setting: language, detail level, semester dates, schedule file, Todoist project, courses and modules, filing mode |
-| `/secretary:intro <UNIT>` | Once per unit, before its first onboard: reads the introduction document or `intro_notes.md`, fills the unit README and creates a ticket for every date it states |
+| `/secretary:intro <UNIT>` | Once per unit, before its first onboard: reads the introduction document or `intro_notes.md` (or `.txt`), fills the unit README and creates a ticket for every date it states |
 | `/secretary:onboard <UNIT>` | The first run for one course or module's backlog; one unit per run; a container code lists its modules |
 | `/secretary:process [semester or global]` | Ongoing material in `in/`; also resumes or discards an unfinished run |
 | `/secretary:review [semester]` | Write today's daily brief (read-only) |
@@ -80,9 +80,9 @@ The workflow: once per unit, run `intro` on its introduction document (it fills 
 
 **First time**
 1. Create the `Courses/` folder and the semester folder (for example `s1_w2026`), or use your existing structure.
-2. Run `/secretary:setup`. It asks the configuration questions, including whether a course has modules (for example SaTS1 with CPC, E&P and UML), and whether the Todoist project and sections already exist. It creates the missing folders, a schedule skeleton if needed, and matches the names with Todoist, asking before any creation.
+2. Run `/secretary:setup`. It asks the configuration questions, including whether a course has modules (for example SaTS1 with CPC, E&P and UML). It creates the missing folders, a schedule skeleton if needed, and matches the names with Todoist, asking before any creation. If the project already has a section for a course under another name (for example `MOD1-03_DS1` for `DS1`), it offers to use that one.
 3. Put your schedule JSON in `<semester>/misc/schedule/` (re-run `/secretary:configure` to pick it up).
-4. For one unit, put its introduction document (or `intro_notes.md`) in the unit folder or its `misc/`, and run `/secretary:intro <UNIT>`. Read the plan, answer the questions, and approve. This fills the unit README and creates the key-date tickets.
+4. For one unit, put its introduction document (or `intro_notes.md` / `intro_notes.txt`) in the unit folder or its `misc/`, and run `/secretary:intro <UNIT>`. Read the plan, answer the questions, and approve. This fills the unit README and creates the key-date tickets.
 5. Drop material for that unit (a course, or a module) into `<semester>/in/`.
 6. Run `/secretary:onboard <UNIT>`. Read the plan table, answer the questions, and approve.
 7. Repeat steps 4 to 6 for each unit.

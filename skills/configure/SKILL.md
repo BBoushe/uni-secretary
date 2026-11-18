@@ -58,7 +58,7 @@ Keep `version: 1` and `routing_overrides` unchanged.
 - Per unit (course or module):
   - folder (a module defaults to its subfolder name; a module folder may contain `&`, for example `E&P`);
   - code. A course defaults to the part of its folder name after the first `_` (`MOD1-01_IDSE` gives `IDSE`). A module defaults to its folder name with the non-alphanumeric characters removed (`E&P` gives `EP`). The code goes into every task key, so a wrong default is expensive;
-  - "Does a Todoist section for <unit> already exist?" `yes`: type its exact name. `no`: the section is the unit code;
+  - Todoist section: do not ask. A new unit gets its code as `todoist_section`; an existing value is kept. Setup looks the name up in Todoist and offers the section the project already has, so the student never types a section name from memory;
   - for a module: `schedule_ids`. Read the schedule file. When it has no `courses[]` entries yet (the skeleton from setup), skip this question and leave the field unset: the validator rejects an id that is not in the file. Otherwise suggest the course ids that equal the module code or end in `_<module code>`, ignoring case (for example `SATS_CPC` for `CPC`); confirm or clear them.
 - A container's own Todoist section is optional. Ask for it only if the student wants course-wide tasks in their own section.
 - Write a leaf course as `folder`, `code`, `todoist_section`, `detail_level`. Write a container as `folder`, `code`, `modules[]`, plus the optional section and `detail_level`. A unit added here gets `detail_level: inherit` unless Q8 is asked for it.

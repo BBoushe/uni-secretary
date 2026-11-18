@@ -32,7 +32,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/reference/pipeline.md` in full, then do Steps 0 to 9
 
 Run phase 0 in mode `intro`, including the schedule (relative dates need it). The README gate is skipped: this command writes the README.
 
-Done when phase 0 has found the root, the unit and its semester `<S>`, loaded and validated the configs, and the **Lock check** found no open run (or the student chose to resume or discard). A resumed run continues at the step of its recorded phase: `awaiting_confirmation` at the plan in Step 5, `applying` at Step 6, `logging` at Step 8.
+Done when phase 0 has found the root, the unit and its semester `<S>`, loaded and validated the configs, and the **Lock check** found no open run (or the student chose to resume or discard), and the unit's Todoist section exists under the name in the config (phase 0, step 5). A resumed run continues at the step of its recorded phase: `awaiting_confirmation` at the plan in Step 5, `applying` at Step 6, `logging` at Step 8.
 
 ## Step 1: Find the sources
 
@@ -42,10 +42,10 @@ Look in `<unit path>/` and in `<unit path>/misc/`. Match file names case-insensi
    - Exactly one: use it.
    - Several: ask which ones to use (a numbered list; more than one is allowed).
    - None: ask for a path, or ask whether to continue with the notes only.
-2. **Notes.** `<unit path>/intro_notes.md`, or `<unit path>/misc/intro_notes.md`. Use it if present.
-3. **Neither the document nor the notes:** stop. Say what to add: an introduction document (named with one of the words above) or an `intro_notes.md` in the unit folder or its `misc/`, then run this command again.
+2. **Notes.** A file named `intro_notes.md` or `intro_notes.txt`, in `<unit path>/` or `<unit path>/misc/`. Use every one that is present.
+3. **Neither the document nor the notes:** stop. Say what to add: an introduction document (named with one of the words above) or an `intro_notes.md` (or `.txt`) in the unit folder or its `misc/`, then run this command again.
 
-The sources are the inputs of this run and replace phase 1 **Inventory** and **Awaiting-filing check** of `in/`. Their kind comes from the extension (phase 1 **Kind**): `.pdf`, `.pptx` and `.docx` are `document`, `intro_notes.md` is `message`. Record `size_bytes` of every source as phase 1 **Size** says. The sources are never moved or renamed: intro files nothing.
+The sources are the inputs of this run and replace phase 1 **Inventory** and **Awaiting-filing check** of `in/`. Their kind comes from the extension (phase 1 **Kind**): `.pdf`, `.pptx` and `.docx` are `document`, the notes file is `message`. Record `size_bytes` of every source as phase 1 **Size** says. The sources are never moved or renamed: intro files nothing.
 
 Done when every source is named by its absolute path and has its `size_bytes`.
 
@@ -83,7 +83,7 @@ Start from `${CLAUDE_PLUGIN_ROOT}/reference/templates/course-README.md` and keep
    | `terminology` | Terminology (one bullet per fact) |
 
    - Copy each `value` as it is and add no fact the digests do not have.
-   - Facts from the introduction document come first. A fact from `intro_notes.md` is written after them, labelled `(from your notes)`.
+   - Facts from the introduction document come first. A fact from the notes file is written after them, labelled `(from your notes)`.
    - A field with no fact keeps the template placeholder; `readme_check.py` reports the required ones, and Step 4 asks for them.
    - The optional fields (Exam format, Exam registration, Team, Late policy) are never asked. With no fact, write `unknown`; the student can fill them in by hand.
 3. **Key dates.** Keep the template's empty table until Step 7: `keydates.py` can only fill it once the tickets exist.

@@ -69,6 +69,11 @@ Phases 0 to 6 never write to Todoist. Only the applier writes, in phase 7.
    - Never delete a run file.
 
    **Resume map:** `awaiting_confirmation` goes to phase 6. `applying` goes to phase 7 (the applier verifies `sent` ops first). `logging` goes to phase 8. `filing` goes to phase 9. `closed` must not appear in `in/`: STOP and report it.
+5. **Todoist project and sections** (not on a resumed run). The check is here, before anything is read, so a wrong section name costs one question and not a whole run. Call `find-projects` once and find the project named by each semester's `todoist.project`. For each project, call `find-sections` once with the project ID and no `searchText`, and cache the section ids by name. Every unit in scope must have a section named exactly its `todoist_section`.
+   - A project is missing: STOP and tell the user to run `/secretary:setup`.
+   - A unit's section is missing: look at the sections the project has. An existing section is a **candidate** for a unit when, ignoring case, its name equals the unit's folder name, or contains the unit's code or folder name as a whole token (not directly preceded or followed by a letter or digit). Example: section `MOD1-03_DS1` is a candidate for the unit with code `DS1`.
+     - Exactly one candidate: STOP and ask one question, with all such units in it: "`<S>/secretary.yaml` names section `<config name>` for <CODE>, which is not in Todoist project `<project>`. The project has `<existing section>`. Use it?" On yes: write the existing name into that unit's `todoist_section` in `<S>/secretary.yaml`, re-validate the semester config (exit 0 required), write the same name into the `Code / Todoist section` line of the unit's `README.md` if that file exists, and go on. The config is the one place the section name is kept.
+     - No candidate, several candidates, or the answer is no: STOP and tell the user to run `/secretary:setup`. Never create, rename or delete a section here.
 
 ## Phase 1: Ingest
 
@@ -162,7 +167,7 @@ The steps are numbered for reference and do not all run in number order: **Relat
 
 Do not write to Todoist in this phase. Items in `past[]` are not reconciled.
 
-1. **Projects and sections** (once per run). Compute `lookup_since` = the earliest `start` date of the semesters in scope, from the global config. Call `find-projects` once and find the project named by each semester's `todoist.project`. For each project, call `find-sections` once and cache the section ids by name. If a project or a unit section is missing, STOP and tell the user to run `/secretary:setup`.
+1. **Projects and sections** (once per run). Compute `lookup_since` = the earliest `start` date of the semesters in scope, from the global config. Use the project and section ids cached in phase 0, step 5. On a resumed run, look them up now: `find-projects` once, then `find-sections` once per project; if a project or a unit section is missing, STOP and tell the user to run `/secretary:setup`.
 2. **Open tasks** (once per project per run). Call `find-tasks` with `projectId` and `limit: 100`. While the result has `hasMore: true`, call again with the returned `cursor` and the same parameters. Cache the full list: id, content, description, due, priority, labels, section, parent. If the listing has no descriptions, call `fetch` with `id: "task:<id>"` (for example `id: "task:8485093748"`) for each candidate before matching.
 3. **Completed tasks** (once per project per run). Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/dates.py windows --since <lookup_since> --until <today>`. It prints the consecutive windows of at most 90 days, each with its `since` and `until`. For each window, call `find-completed-tasks` with `projectId`, that window's `since` and `until`, and follow `cursor` while `hasMore` is true. Repeat the same `since` and `until` on every call of a window. Cache the results.
 4. **Local key matching.** A cached task matches key `K` when:
@@ -287,7 +292,7 @@ Follow `routing.md`. For each input, produce one file op. Nothing is trashed.
 
 | Aspect | `onboard <unit>` | `process` | `intro <unit>` |
 |--------|------------------|-----------|----------------|
-| Typical input | Weeks of backlog for **one unit** (leaf course or module) | One week's or one event's material | The intro document and `intro_notes.md` in the unit folder or its `misc/` (not `in/`) |
+| Typical input | Weeks of backlog for **one unit** (leaf course or module) | One week's or one event's material | The intro document and `intro_notes.md` (or `.txt`) in the unit folder or its `misc/` (not `in/`) |
 | Reader `Mode` | `normal` | `normal` | `intro` (also writes `fact` lines) |
 | Reader batches | `batch_inputs.py`, one reader per batch | same | same |
 | README gate (phase 0 **README gate**) | STOP if missing or incomplete | Question `readme-<CODE>` if missing or incomplete | Skipped |
