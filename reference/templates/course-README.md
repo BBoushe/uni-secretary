@@ -44,7 +44,7 @@
 
 ## What I know so far
 
-<summary of intro_notes.md, or none>
+<summary of the notes file (intro_notes.md or .txt), or none>
 
 ## Open questions
 

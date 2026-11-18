@@ -55,7 +55,7 @@ Both paths start from a `Courses/` folder. Secretary writes only inside it.
 **Then, for both paths:****
 
 1. Put your schedule JSON into `<semester>/misc/schedule/` and re-run `/secretary:configure`, which picks it up. Write it in the format of `reference/schedule.schema.json`, by hand or by asking Claude to convert your timetable, because the plugin does not read PDFs or spreadsheets. The agent uses the schedule to resolve dates such as "before the next session".
-2. For one course, put its introduction document in the course folder (or its `misc/`): a PDF, PPTX or DOCX whose name contains `intro`, `introduction`, `Einführung` (or `einfuehrung`), `orga`, `organisation` (or `organization`), `syllabus`, `Modulhandbuch` or `kickoff`. You can also write `intro_notes.md` there, with what the introduction did not say (professors, grading, the German terms the course uses). Nothing else is needed.
+2. For one course, put its introduction document in the course folder (or its `misc/`): a PDF, PPTX or DOCX whose name contains `intro`, `introduction`, `Einführung` (or `einfuehrung`), `orga`, `organisation` (or `organization`), `syllabus`, `Modulhandbuch` or `kickoff`. You can also write `intro_notes.md` (or `intro_notes.txt`) there, with what the introduction did not say (professors, grading, the German terms the course uses). Nothing else is needed.
 3. Run `/secretary:intro <COURSE>`, for example `/secretary:intro IDSE`. It reads the introduction, fills the course `README.md` (the context the later runs use) and creates a Todoist ticket for every date and obligation the introduction states. It asks you once, in one list, for what it could not find: who does the work (alone or in a group), who submits, how members are graded, and where and how to submit. Answer `unknown` if you do not know yet. Read the plan, answer, and approve.
 4. Drop material for that course into `<semester>/in/`. Prefix filenames with the date, for example `2026-11-02_ilias.md`, so conflicts resolve correctly.
 5. Run `/secretary:onboard <COURSE>`, for example `/secretary:onboard IDSE`. Onboard stops if the README is missing or incomplete, and tells you to run `intro` first.
@@ -88,7 +88,7 @@ Courses/
 │       ├── books/  homework/finished/  labs/finished/  lectures/  misc/
 │       ├── misc/random_notes/  messages and screenshots, moved here (never deleted)
 │       ├── README.md           course context, filled by intro
-│       └── intro_notes.md      optional: your notes for intro
+│       └── intro_notes.md      optional: your notes for intro (.txt also works)
 └── s2_s2027/ …
 ```
 
