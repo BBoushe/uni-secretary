@@ -67,7 +67,7 @@ Secretary is tested on macOS. Files are moved with plain Python, so nothing in t
   - use a Python from pyenv or the python.org installer, which is not externally managed.
   Restart the terminal and Claude Code afterwards, then run the verify command again.
 - **poppler**, for PDF text extraction: `brew install poppler`. Verify: `pdftotext -v`
-- **markitdown**, for pptx and docx text extraction: `brew install pipx`, then `pipx install 'markitdown[docx,pptx]'` (the quotes matter in zsh; the extras are required for Office files), then `pipx ensurepath`. Open a new terminal. If you already installed plain `markitdown`, run `pipx inject markitdown 'markitdown[docx,pptx]'`. Verify: `markitdown --help`
+- **markitdown**, for pptx, docx and xlsx text extraction: `brew install pipx`, then `pipx install 'markitdown[docx,pptx,xlsx]'` (the quotes matter in zsh; the extras are required for Office files), then `pipx ensurepath`. Open a new terminal. If you already installed plain `markitdown`, run `pipx inject markitdown 'markitdown[docx,pptx,xlsx]'`. Verify: `markitdown --help`
 
 ## Quick start
 

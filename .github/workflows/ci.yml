@@ -9,5 +9,5 @@ jobs:
         with:
           python-version: "3.12"
       - run: brew install poppler
-      - run: pip install pyyaml jsonschema 'markitdown[docx,pptx]'
+      - run: pip install pyyaml jsonschema 'markitdown[docx,pptx,xlsx]'
       - run: python -m unittest discover -s tests -v
