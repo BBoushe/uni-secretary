@@ -3,3 +3,5 @@ __pycache__/
 .DS_Store
 .secretary-run.json
 OPEN_DECISIONS.md
+# Internal notes and experiments: kept locally, not published
+experiments/

@@ -1,0 +1,9 @@
+id	content	due	priority	labels	section
+t1	Submit exercise sheet 5	2026-11-09	p1	deliverable	MOD1-01_DBS
+t2	Revise lecture 6: Normal forms	2026-11-10	p1	lecture-review	MOD1-01_DBS
+t3	Do Lab 2: Routing with OSPF	2026-11-12	p1	deliverable	MOD1-02_NET
+t4	Submit Lab 2	2026-11-14T23:59	p1	deliverable,group	MOD1-02_NET
+t5	Attend Lab 2 acceptance	2026-11-18T10:00	p1	acceptance	MOD1-02_NET
+t6	Submit Homework 3	2026-11-21	p2	deliverable	MOD1-03_SWE
+t7	Register for the SWE exam	2026-11-27	p3	admin	MOD1-03_SWE
+t8	Read chapter 4 of the networks book		p4	resource	MOD1-02_NET

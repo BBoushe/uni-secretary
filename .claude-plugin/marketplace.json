@@ -1,0 +1,16 @@
+{
+  "name": "uni-secretary",
+  "owner": {
+    "name": "Alek Pachemski"
+  },
+  "metadata": {
+    "description": "secretary: a Claude Code plugin that turns course material into Todoist tasks."
+  },
+  "plugins": [
+    {
+      "name": "secretary",
+      "source": "./",
+      "description": "Turns course material dropped into in/ folders into Todoist tasks, files it where it belongs, and writes an audit log and a daily brief."
+    }
+  ]
+}

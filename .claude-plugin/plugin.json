@@ -1,5 +1,18 @@
 {
   "name": "secretary",
   "version": "0.1.0",
-  "description": "Turns course material dropped into in/ folders into Todoist tasks, files it where it belongs, and writes an audit log and a daily brief."
+  "description": "Turns course material dropped into in/ folders into Todoist tasks, files it where it belongs, and writes an audit log and a daily brief.",
+  "author": {
+    "name": "Alek Pachemski"
+  },
+  "homepage": "https://github.com/BBoushe/uni-secretary",
+  "repository": "https://github.com/BBoushe/uni-secretary",
+  "license": "MIT",
+  "keywords": [
+    "todoist",
+    "university",
+    "courses",
+    "study",
+    "tasks"
+  ]
 }

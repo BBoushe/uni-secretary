@@ -1,18 +1,42 @@
-# secretary
+<p align="center"><img src="assets/logo.svg" width="128" alt="uni-secretary logo: a document with a green check mark"></p>
 
-## 1. What it is
+<h1 align="center">uni-secretary</h1>
+
+<p align="center"><b>A Claude Code plugin that turns course material into Todoist tasks.</b><br>
+Drop slides, PDFs, screenshots and announcements into an <code>in/</code> folder; it proposes a plan, and nothing reaches Todoist until you approve it.</p>
+
+<p align="center">
+  <a href="https://github.com/BBoushe/uni-secretary/actions/workflows/ci.yml"><img src="https://github.com/BBoushe/uni-secretary/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <img src="https://img.shields.io/badge/platform-macOS-lightgrey" alt="Platform: macOS">
+  <img src="https://img.shields.io/badge/python-3-blue" alt="Python 3">
+  <img src="https://img.shields.io/badge/Claude%20Code-plugin-d97757" alt="Claude Code plugin">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
+</p>
+
+<p align="center"><img src="assets/plan.gif" alt="Terminal showing a plan for a demo run: five new tickets such as 'Do Lab 2: Routing with OSPF · 12.11 · hours · individual · p1', one due-date change 14.11 → 21.11, two past items not created, four files to file, and one question for the student"></p>
+<p align="center"><sub>The plan you approve, one line per ticket (<code>plan_summary.py</code> on an invented demo run).</sub></p>
+
+## What it is
 
 Secretary is a Claude Code plugin that turns course material into Todoist tasks. You drop slides, PDFs, screenshots and pasted emails or announcements into an `in/` folder. It extracts deadlines and tasks, shows you a plan to confirm, and applies it to Todoist.
 
 It then files the material into the course folders, writes an audit log for every run, and writes a short daily brief.
 
-## 2. Installing the plugin
+## Why
 
-Once the plugin is published, install it from a marketplace. The placeholders `<owner>/<repo>` and `<marketplace>` are yours to fill in:
+- **Every date becomes a ticket.** Labs, submissions, acceptance sessions, exam registrations: each gets its own Todoist task with a due date and a priority.
+- **You approve first.** The plan is one line per ticket, and nothing is written to Todoist before you say yes.
+- **Checked, not guessed.** Scripts find the dates and check every quote the reader agent gives against the page, and the script, not the model, writes every due date.
+- **Repeat material updates, it does not duplicate.** Each task has a stable key, so a moved deadline changes the existing ticket.
+- **Nothing is lost.** Files are moved, never deleted or overwritten, and every run writes an audit log.
+
+## Installing the plugin
+
+In Claude Code:
 
 ```
-/plugin marketplace add <owner>/<repo>
-/plugin install secretary@<marketplace>
+/plugin marketplace add BBoushe/uni-secretary
+/plugin install secretary@uni-secretary
 ```
 
 Install the Todoist plugin as well (Doist's official MCP server):
@@ -22,13 +46,16 @@ Install the Todoist plugin as well (Doist's official MCP server):
 /plugin install todoist@doist
 ```
 
-These commands are not valid until the plugin is published. Until then, load a local clone for development:
+<details>
+<summary>Run from a local clone</summary>
 
 ```
-claude --plugin-dir /path/to/uni_secretary
+git clone https://github.com/BBoushe/uni-secretary.git
+claude --plugin-dir /path/to/uni-secretary
 ```
+</details>
 
-## 3. Dependencies
+## Dependencies
 
 Secretary is tested on macOS. Files are moved with plain Python, so nothing in the file handling is tied to macOS; the install commands below use Homebrew, and other systems need the equivalent packages. Nothing is deleted or trashed: messages and screenshots are moved to a `misc/random_notes/` folder.
 
@@ -42,7 +69,7 @@ Secretary is tested on macOS. Files are moved with plain Python, so nothing in t
 - **poppler**, for PDF text extraction: `brew install poppler`. Verify: `pdftotext -v`
 - **markitdown**, for pptx and docx text extraction: `brew install pipx`, then `pipx install 'markitdown[docx,pptx]'` (the quotes matter in zsh; the extras are required for Office files), then `pipx ensurepath`. Open a new terminal. If you already installed plain `markitdown`, run `pipx inject markitdown 'markitdown[docx,pptx]'`. Verify: `markitdown --help`
 
-## 4. Quick start
+## Quick start
 
 Both paths start from a `Courses/` folder. Secretary writes only inside it.
 
@@ -52,7 +79,7 @@ Both paths start from a `Courses/` folder. Secretary writes only inside it.
 
 **Existing READMEs.** A README written before `Group work` and `Submission` were added lacks those two fields. Onboard then stops and tells you to run `/secretary:intro <COURSE>`, which asks only for the missing fields.
 
-**Then, for both paths:****
+**Then, for both paths:**
 
 1. Put your schedule JSON into `<semester>/misc/schedule/` and re-run `/secretary:configure`, which picks it up. Write it in the format of `reference/schedule.schema.json`, by hand or by asking Claude to convert your timetable, because the plugin does not read PDFs or spreadsheets. The agent uses the schedule to resolve dates such as "before the next session".
 2. For one course, put its introduction document in the course folder (or its `misc/`): a PDF, PPTX or DOCX whose name contains `intro`, `introduction`, `Einführung` (or `einfuehrung`), `orga`, `organisation` (or `organization`), `syllabus`, `Modulhandbuch` or `kickoff`. You can also write `intro_notes.md` (or `intro_notes.txt`) there, with what the introduction did not say (professors, grading, the German terms the course uses). Nothing else is needed.
@@ -63,6 +90,19 @@ Both paths start from a `Courses/` folder. Secretary writes only inside it.
 7. Run `/secretary:review` for the daily brief.
 
 Repeat steps 2 to 6 for each course (or module). Use `/secretary:process` for new material after the backlog is done. `/secretary:help` lists the units whose README is incomplete.
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `/secretary:setup` | Prepares a semester: settings, folders, stub files, Todoist project and sections. Once per semester, first. |
+| `/secretary:configure` | Changes a setting or adds a semester. |
+| `/secretary:intro <UNIT>` | Reads a course introduction, fills the course README and creates tickets for its dates. |
+| `/secretary:onboard <UNIT>` | Turns one course's backlog in `in/` into tickets and files the material. |
+| `/secretary:process` | Does the same for new material, any course. |
+| `/secretary:file` | Moves files a run left pending. |
+| `/secretary:review` | Writes today's brief. Read-only. |
+| `/secretary:help` | Checks your `Courses/` folder and recommends the next command. Read-only. |
 
 ### Courses with modules
 
@@ -139,21 +179,58 @@ source: Lab_1.2.pdf p.2–9
 
 One assignment gives one `Do` ticket, due two days before its deadline. Its `Submit` ticket carries the deadline, so you can still revise the work before it. Acceptance sessions, registration windows and exams get their own tickets. Past items are not created; the plan lists them on one line. Each later change to a ticket adds one dated line, and the key is what the next runs use to find the ticket again.
 
-## 5. Getting help
+### Daily brief
+
+<img align="right" width="420" src="assets/brief.gif" alt="Terminal showing open tasks grouped under Overdue, Today, Next 7 days and Next 14 days, one line each with date, course and priority">
+
+`/secretary:review` reads your open Todoist tasks and writes a brief to `out/daily_briefs/`, one line per item. A script does the grouping (overdue, today, the next 7 and 14 days) and flags tasks whose priority no longer matches their due date, so the model never sorts or counts.
+
+<br clear="right">
+
+## Getting help
 
 Run `/secretary:help`. It explains the plugin, checks the state of your `Courses/` folder (config, unfinished runs, files waiting in `in/`, the latest brief and log), and recommends the next command. It is read-only.
 
-## 6. Safety guarantees
+## Safety guarantees
 
 - Secretary writes only inside `Courses/`. It never touches `Archive/`, `Resources/` or any `finished/` folder.
 - It never overwrites a file. A name clash gets a suffix, such as `IDSE_L05 (2).pdf`.
 - It never deletes or trashes anything. Messages (`.md`, `.txt`, `.eml`) and screenshots are moved to `misc/random_notes/` in their unit, or in the semester when the unit is unclear, where you can read or remove them yourself.
 - It applies changes to Todoist before it moves any file, so a crash cannot lose an input. Tasks are never deleted, and each task has a stable key, so repeated material updates the same task.
 
-## 7. Status
+## Status
 
 Version 0.1.0. Tested against a live Todoist project; the results are satisfactory.
 
-## 8. Experiments
+## How it works
 
-`experiments/` holds what was tried and not adopted. `experiments/ocr_eval/` compares three ways of extracting text from course PDFs: the current `pdftotext -layout` step, a local run of Baidu's Unlimited-OCR-2, and an agent transcribing the page images. On 53 questions over a schedule, a lab sheet and two image-heavy lecture decks, `pdftotext` scored 28, Unlimited-OCR-2 22 and agent transcription 53. `pdftotext` was perfect on the schedule and the lab sheet, which are the documents that become tickets, and it costs nothing, so the plugin keeps it. Unlimited-OCR-2 was not added. `experiments/ocr_eval/HANDOFF.md` has the method, the tables and the limits of the test.
+```mermaid
+flowchart LR
+    A[in/ folder] --> B[to_text.sh + scan.py<br>text, dates, hits]
+    B --> C[reader agent<br>one digest per file]
+    C --> D{digest_check.py}
+    D -- fails twice --> H[held, asked in the plan]
+    D -- ok --> E[plan you approve]
+    E --> F[applier agent<br>Todoist tasks]
+    F --> G[files moved, log written]
+```
+
+The skills hold the rules (`reference/` has the full pipeline, routing and task policy), and the scripts in `scripts/` do every count, date and check, so the reader agent can run on Haiku.
+
+## Development
+
+```
+python3 -m unittest discover -s tests       # needs pyyaml and jsonschema; PDF and Office tests skip without poppler and markitdown
+claude plugin validate .                    # checks the plugin and marketplace manifests
+```
+
+The GIFs come from [VHS](https://github.com/charmbracelet/vhs) tapes that run the real scripts on invented data in `assets/demo/`. Regenerate them from the repo root:
+
+```
+vhs assets/tapes/plan.tape
+vhs assets/tapes/brief.tape
+```
+
+## License
+
+[MIT](LICENSE)
