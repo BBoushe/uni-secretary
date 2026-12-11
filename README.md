@@ -13,8 +13,8 @@ Drop slides, PDFs, screenshots and announcements into an <code>in/</code> folder
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT"></a>
 </p>
 
-<p align="center"><img src="assets/plan.gif" alt="Terminal showing a plan for a demo run: five new tickets such as 'Do Lab 2: Routing with OSPF · 12.11 · hours · individual · p1', one due-date change 14.11 → 21.11, two past items not created, four files to file, and one question for the student"></p>
-<p align="center"><sub>The plan you approve, one line per ticket (<code>plan_summary.py</code> on an invented demo run).</sub></p>
+<p align="center"><img src="assets/process.gif" alt="A Claude Code session running /secretary:process on a lab sheet and a Moodle post. Claude explains the plan and says nothing has been written to Todoist yet; after the student types yes, it reports five new tasks such as 'Do Lab 3: OSPF routing · 18.12 · group · p1', two moved deadlines, and both files filed"></p>
+<p align="center"><sub>A real Claude Code session on invented course files, sped up: <code>/secretary:process</code> plans, waits for <b>yes</b>, then writes to Todoist.</sub></p>
 
 ## What it is
 
@@ -25,7 +25,7 @@ It then files the material into the course folders, writes an audit log for ever
 ## Why
 
 - **Every date becomes a ticket.** Labs, submissions, acceptance sessions, exam registrations: each gets its own Todoist task with a due date and a priority.
-- **You approve first.** The plan is one line per ticket, and nothing is written to Todoist before you say yes.
+- **You approve first.** Claude shows the plan, and nothing is written to Todoist before you say yes.
 - **Checked, not guessed.** Scripts find the dates and check every quote the reader agent gives against the page, and the script, not the model, writes every due date.
 - **Repeat material updates, it does not duplicate.** Each task has a stable key, so a moved deadline changes the existing ticket.
 - **Nothing is lost.** Files are moved, never deleted or overwritten, and every run writes an audit log.
@@ -181,15 +181,15 @@ One assignment gives one `Do` ticket, due two days before its deadline. Its `Sub
 
 ### Daily brief
 
-<img align="right" width="420" src="assets/brief.gif" alt="Terminal showing open tasks grouped under Overdue, Today, Next 7 days and Next 14 days, one line each with date, course and priority">
-
 `/secretary:review` reads your open Todoist tasks and writes a brief to `out/daily_briefs/`, one line per item. A script does the grouping (overdue, today, the next 7 and 14 days) and flags tasks whose priority no longer matches their due date, so the model never sorts or counts.
 
-<br clear="right">
+<p align="center"><img src="assets/review.gif" alt="A Claude Code session running /secretary:review: it reads the Todoist project and writes out/daily_briefs/2026-12-11.md, whose first lines list one overdue task, one due today and the next 7 days, each with date, course and priority"></p>
 
 ## Getting help
 
 Run `/secretary:help`. It explains the plugin, checks the state of your `Courses/` folder (config, unfinished runs, files waiting in `in/`, the latest brief and log), and recommends the next command. It is read-only.
+
+<p align="center"><img src="assets/help.gif" alt="A Claude Code session running /secretary:help: it recommends /secretary:process because two new files are in s1_w2026/in/, lists what needs attention, and confirms that the configs, READMEs and schedule are in order"></p>
 
 ## Safety guarantees
 
@@ -224,12 +224,13 @@ python3 -m unittest discover -s tests       # needs pyyaml and jsonschema; PDF a
 claude plugin validate .                    # checks the plugin and marketplace manifests
 ```
 
-The GIFs come from [VHS](https://github.com/charmbracelet/vhs) tapes that run the real scripts on invented data in `assets/demo/`. Regenerate them from the repo root:
+The GIFs are cut from one real Claude Code session, recorded with [VHS](https://github.com/charmbracelet/vhs) while the session runs in tmux. To record a new one:
 
-```
-vhs assets/tapes/plan.tape
-vhs assets/tapes/brief.tape
-```
+1. Build the invented demo folder: `python3 assets/demo/make_courses.py "$(mktemp -d /tmp/demo.XXXX)"`.
+2. In Todoist, create a throwaway project `Demo S1 W2026` with the sections `DBS`, `NET` and `SWE`. Delete it afterwards.
+3. Start `tmux -L demo new -s demo`, `cd` into the demo `Courses/`, and run `claude --plugin-dir <this repo> --setting-sources project --settings '{"enabledPlugins":{"todoist@doist":true},"disableAllHooks":true}' --permission-mode auto`, so only this plugin and Todoist are loaded.
+4. Run `vhs assets/tapes/session.tape` and drive the session (`assets/tapes/type.sh "<text>"` types into it). Print `DEMO-END` in the pane to stop the recording.
+5. Cut the GIFs with `assets/tapes/cut.sh session.mp4 <out.gif> null <start:end:speed>...`.
 
 ## License
 
